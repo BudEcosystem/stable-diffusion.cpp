@@ -231,6 +231,8 @@ SD_API bool sd_ctx_supports_image_generation(const sd_ctx_t* sd_ctx);
 SD_API bool sd_ctx_supports_video_generation(const sd_ctx_t* sd_ctx);
 /** Returns whether the selected model consumes ref_images as conditioning inputs. */
 SD_API bool sd_ctx_supports_ref_image_conditioning(const sd_ctx_t* sd_ctx);
+/** Returns whether the selected model decodes images with an alpha channel (RGBA). */
+SD_API bool sd_ctx_supports_alpha_output(const sd_ctx_t* sd_ctx);
 
 // Probes model metadata lazily; returns a static string, or "Unknown" on error.
 SD_API const char* sd_get_model_version_name(const sd_ctx_t* sd_ctx);

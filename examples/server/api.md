@@ -477,6 +477,7 @@ Currently supported top-level request fields:
 | `size` | `string` | Format `WIDTHxHEIGHT` |
 | `output_format` | `string` | `png`, `jpeg`, or `webp` |
 | `output_compression` | `integer` | Range is clamped to `0..100` |
+| `background` | `string` | `transparent` asks for alpha; see below |
 
 Native extension fields:
 
@@ -505,6 +506,7 @@ Currently supported multipart form fields:
 | `size` | `string` | Format `WIDTHxHEIGHT` |
 | `output_format` | `string` | `png` or `jpeg` |
 | `output_compression` | `integer` | Range is clamped to `0..100` |
+| `background` | `string` | `transparent` asks for alpha; see below |
 
 Native extension fields:
 
@@ -557,6 +559,17 @@ Response fields:
 
 - `output_format`
 - `output_compression`
+- `background`
+
+`background: "transparent"` (also accepted by `POST /sdcpp/v1/img_gen`) asks
+for images with an alpha channel. It is served when the selected model decodes
+RGBA (its definition has four image channels: Qwen Image Layered, Qwen Image
+2.1 and Ming-Image) and the output format is `png` or `webp`. For any other
+model the request is rejected with a parameter error naming the model family;
+with `jpeg` output it is rejected because JPEG has no alpha. A native job that
+selects its own `model` is checked when it starts and fails with the same
+message. These families decide transparency from the prompt, which the server
+does not rewrite. `auto` and `opaque` leave the output as the model produces it.
 
 ### Notes
 
@@ -1074,6 +1087,9 @@ Fields returned in `features_by_mode.vid_gen`:
 #### `POST /sdcpp/v1/img_gen`
 
 Submits an async image generation job.
+
+`background: "transparent"` asks for an RGBA image, as described under the
+OpenAI API's Output Options.
 
 Successful submission returns `202 Accepted`.
 

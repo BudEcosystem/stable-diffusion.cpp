@@ -105,6 +105,7 @@ struct ImgGenJobRequest {
     std::string preview_mode  = "none";
     int preview_interval      = 1;
     bool adetailer_enabled    = true;
+    bool transparent_background = false;
     std::vector<ServerADetailerPass> adetailer_passes;
 
     SDOptPtr to_image_opt() { return gen_params.to_image_opt(); }
@@ -130,6 +131,13 @@ constexpr int k_max_adetailer_steps      = 100;
 bool validate_server_img_gen_request(const ServerRuntime& runtime,
                                      const ImgGenJobRequest& request,
                                      std::string& error_message);
+// Reads `background`. "transparent" asks for alpha; with check_model the selected
+// model is checked now, otherwise when the request runs.
+bool apply_background_request_field(const json& fields,
+                                    const ServerRuntime& runtime,
+                                    ImgGenJobRequest& request,
+                                    bool check_model,
+                                    std::string& error_message);
 
 struct VidGenJobRequest {
     SDGenerationParams gen_params;

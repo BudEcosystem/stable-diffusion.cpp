@@ -391,6 +391,7 @@ static json make_capabilities_json(ServerRuntime& runtime) {
 static bool parse_img_gen_request(const json& body,
                                   ServerRuntime& runtime,
                                   ImgGenJobRequest& request,
+                                  bool check_model,
                                   std::string& error_message) {
     request.gen_params = *runtime.default_gen_params;
 
@@ -409,6 +410,9 @@ static bool parse_img_gen_request(const json& body,
     }
     request.preview_mode     = body.value("preview", std::string("none"));
     request.preview_interval = body.value("preview_interval", 1);
+    if (!apply_background_request_field(body, runtime, request, check_model, error_message)) {
+        return false;
+    }
     // Intentionally disable prompt-embedded LoRA tag parsing for server APIs.
     if (!request.gen_params.resolve_and_validate(IMG_GEN, "", runtime.ctx_params->hires_upscalers_dir, true)) {
         error_message = "invalid generation parameters";
@@ -471,7 +475,7 @@ bool parse_native_job_request(const json& body, ServerRuntime& runtime, AsyncGen
         }
     }
     if (job.kind != AsyncJobKind::VidGen)
-        return parse_img_gen_request(body, runtime, job.img_gen, error_message);
+        return parse_img_gen_request(body, runtime, job.img_gen, !job.model, error_message);
     if (!parse_vid_gen_request(body, runtime, job.vid_gen, error_message))
         return false;
     // A selected model is only active once the job starts, so its frame count is not known yet.

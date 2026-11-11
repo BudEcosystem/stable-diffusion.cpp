@@ -79,6 +79,33 @@ bool validate_server_img_gen_request(const ServerRuntime& runtime,
     return true;
 }
 
+static bool transparent_background_supported(sd_ctx_t* ctx, std::string& error_message) {
+    if (sd_ctx_supports_alpha_output(ctx)) {
+        return true;
+    }
+    const char* family = sd_get_model_version_name(ctx);
+    error_message      = std::string("background \"transparent\" is not supported by ") +
+                    (family ? family : "the selected model") + ": its decoder outputs no alpha channel";
+    return false;
+}
+
+bool apply_background_request_field(const json& fields,
+                                    const ServerRuntime& runtime,
+                                    ImgGenJobRequest& request,
+                                    bool check_model,
+                                    std::string& error_message) {
+    // Only "transparent" asks for something; "auto" and "opaque" keep the model's own output.
+    if (!fields.is_object() || !fields.contains("background") || fields["background"] != "transparent") {
+        return true;
+    }
+    request.transparent_background = true;
+    if (request.output_format == "jpeg") {
+        error_message = "background \"transparent\" requires output_format png or webp";
+        return false;
+    }
+    return !check_model || transparent_background_supported(runtime.sd_ctx, error_message);
+}
+
 static std::string lower_ascii(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
         return static_cast<char>(std::tolower(c));
@@ -237,6 +264,9 @@ static bool generate_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec
 }
 
 bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec& results, std::string& error_message) {
+    // A native job can select its model, so the alpha check is repeated once that model is current.
+    if (request.transparent_background && !transparent_background_supported(ctx, error_message))
+        return false;
     if (!generate_images(ctx, request, results, error_message))
         return false;
     server_metrics().add_images(static_cast<uint64_t>(results.count()));
