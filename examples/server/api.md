@@ -519,6 +519,15 @@ Uploads are reference images by default. With a multipart `mask` or a
 also serves as the `init_image` for inpainting. An explicit `init_image`
 takes precedence. Overriding `ref_images` changes only the references.
 
+When the request starts without preconfigured reference images, the first
+upload also becomes the img2img `init_image` if the selected model does not
+take reference-image conditioning (for example SD1, SDXL or SD3; the uploads
+are then not passed as references), if `sd_cpp_extra_args` clears the reference
+list with `ref_images: []` or `ref_images: null`, or if it sets a numeric
+`strength`. Otherwise only the references condition the generation. An
+explicit `init_image` in `sd_cpp_extra_args`, including `null`, still takes
+precedence.
+
 Reference encoding follows the model defaults. Custom resizing, cropping and
 reference conditioning require a DGL program.
 

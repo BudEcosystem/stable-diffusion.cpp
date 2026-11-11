@@ -201,12 +201,26 @@ static bool build_openai_edit_request(const httplib::Request& req,
     const auto extra_args = sd_cpp_extra_args_str.empty() ? json::object() : json::parse(sd_cpp_extra_args_str, nullptr, false);
     const bool has_mask   = extra_args.contains("mask_image") ? !extra_args.at("mask_image").is_null()
                                                               : request.gen_params.mask_image.get().data != nullptr;
-    if (has_mask && !extra_args.contains("init_image") && !request.gen_params.init_image.get().data &&
+    // #2167's policy: without preconfigured references, the first upload is also the img2img init image when
+    // the model does not take reference conditioning, the final reference list is empty, or `strength` is set.
+    const bool has_extra_strength_override = extra_args.contains("strength") && extra_args.at("strength").is_number();
+    const bool clears_ref_images           = extra_args.contains("ref_images") &&
+                                   (extra_args.at("ref_images").is_null() ||
+                                    (extra_args.at("ref_images").is_array() && extra_args.at("ref_images").empty()));
+    const bool supports_ref_images = sd_ctx_supports_ref_image_conditioning(runtime.sd_ctx);
+    const bool uploads_are_first   = first_upload == 0;
+    const bool upload_is_init      = has_mask || (uploads_are_first && (!supports_ref_images || clears_ref_images ||
+                                                                       has_extra_strength_override));
+    if (upload_is_init && !extra_args.contains("init_image") && !request.gen_params.init_image.get().data &&
         first_upload < request.gen_params.ref_images.size()) {
         request.gen_params.init_image = request.gen_params.ref_images[first_upload];
         if (!request.gen_params.init_image.get().data) {
             error_message = "could not allocate init image";
             return false;
+        }
+        // A model without reference conditioning only reads the upload as its init image.
+        if (!supports_ref_images && uploads_are_first) {
+            request.gen_params.ref_images.clear();
         }
     }
 

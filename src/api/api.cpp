@@ -183,6 +183,11 @@ bool sd_ctx_supports_video_generation(const sd_ctx_t* context) {
     return definition && sd::api::supports_generation(*definition, true);
 }
 
+bool sd_ctx_supports_ref_image_conditioning(const sd_ctx_t* context) {
+    const auto* definition = context_definition(context);
+    return definition && sd_version_supports_ref_image_conditioning(definition->version);
+}
+
 const char* sd_get_model_version_name(const sd_ctx_t* context) {
     const auto* definition = context_definition(context);
     return definition ? definition->name : "Unknown";
