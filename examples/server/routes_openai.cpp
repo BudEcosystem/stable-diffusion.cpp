@@ -255,7 +255,11 @@ static bool execute_sync_img_gen_request(ServerRuntime& runtime,
                                          ImgGenJobRequest& request,
                                          SDImageVec& results,
                                          std::string& error_message) {
-    return generate_server_images(runtime.sd_ctx, request, results, error_message);
+    if (!generate_server_images(runtime.sd_ctx, request, results, error_message)) {
+        return false;
+    }
+    remove_generation_info_paths(runtime, results);
+    return true;
 }
 
 void register_openai_api_endpoints(httplib::Server& svr, ServerRuntime& rt) {

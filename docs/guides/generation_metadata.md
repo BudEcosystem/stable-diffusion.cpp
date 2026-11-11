@@ -46,6 +46,17 @@ A null result indicates an API error available through `sd_get_last_error()`.
 Native server `generation_info` values are DGL strings. WebUI-compatible routes
 also fill `infotexts` separately. Clients must not parse the DGL string as JSON.
 
+Start `sd-server` with `--path-free-generation-info` to keep file-system paths
+out of the programs it returns and embeds. Every absolute path, and every
+relative path that climbs out with `..`, written as a string bound to a `path`,
+`*_path` or `*_paths` name, or as the first argument of a loader such as
+`load_lora` or `load_tae`, is rewritten relative to the directory it was found
+in: a LoRA as the path it is requested by, other files relative to the LoRA
+directory, `--hires-upscalers-dir` or a `--model-dir` root. Any other file is
+written as its file name. Prompts and other strings are left alone, and the
+WebUI infotext follows the rewritten program. Such a program reruns only where
+those relative paths resolve. Without the option, programs are unchanged.
+
 ## File metadata
 
 The CLI and server image writers store native DGL and WebUI text separately:

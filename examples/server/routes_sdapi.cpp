@@ -597,6 +597,7 @@ void register_sdapi_endpoints(httplib::Server& svr, ServerRuntime& rt) {
                 if (detailing && !results.empty())
                     preview_guard.begin_detailing();
             }
+            remove_generation_info_paths(*runtime, results);
 
             if (results.empty()) {
                 res.status = 500;

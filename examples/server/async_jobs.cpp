@@ -393,6 +393,7 @@ bool execute_img_gen_job(ServerRuntime& runtime,
             return false;
         }
     }
+    remove_generation_info_paths(runtime, results);
 
     const int num_results = results.count();
     if (job.cancel_requested.load() || num_results <= 0) {
@@ -473,6 +474,7 @@ bool execute_vid_gen_job(ServerRuntime& runtime,
             generated_audio = retain_result_audio(generated);
 
             results.adopt_video(generated);
+            remove_generation_info_paths(runtime, results);
             output_info = results.generation_info(0);
             if (job.vid_gen.gen_params.embed_image_metadata)
                 str_params = results.generation_info(0);

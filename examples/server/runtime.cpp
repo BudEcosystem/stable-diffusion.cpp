@@ -243,6 +243,185 @@ bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec
     return true;
 }
 
+using PathRoots = std::vector<std::pair<fs::path, std::string>>;
+
+static bool is_path_key(const std::string& key) {
+    for (const std::string suffix : {"path", "paths"}) {
+        if (key == suffix || (key.size() > suffix.size() + 1 &&
+                              key.compare(key.size() - suffix.size() - 1, suffix.size() + 1, "_" + suffix) == 0))
+            return true;
+    }
+    return false;
+}
+
+static bool is_loader_name(const std::string& name) {
+    const auto separator = name.rfind("::");
+    const auto last      = separator == std::string::npos ? name : name.substr(separator + 2);
+    return last.rfind("load", 0) == 0;
+}
+
+static std::string path_without_machine(const std::string& value, const PathRoots& roots) {
+    const auto path = fs::u8path(value).lexically_normal();
+    if (path.is_relative() && !path.has_root_name() && (path.empty() || *path.begin() != "..")) {
+        return value;
+    }
+    std::error_code error;
+    auto absolute = fs::absolute(path, error);
+    if (!error) {
+        absolute = fs::weakly_canonical(absolute, error);
+    }
+    if (!error) {
+        for (const auto& [root, name] : roots) {
+            const auto relative = absolute.lexically_relative(root);
+            if (!relative.empty() && *relative.begin() != ".." && relative != ".") {
+                return name + relative.generic_u8string();
+            }
+        }
+    }
+    return path.filename().u8string();
+}
+
+// generation_info is the DGL program that produced the result. File-system
+// paths appear in it as string literals bound to a `path`, `*_path` or
+// `*_paths` name (a variable, a named argument or an object field, including
+// the items of a list), or as the first argument of a loader call such as
+// load_lora("...") or load_tae("..."). Those literals are rewritten; prompts
+// and every other literal stay as written.
+static std::string generation_info_without_paths(const std::string& source, const PathRoots& roots) {
+    struct Token {
+        enum Kind { Name,
+                    String,
+                    Symbol } kind;
+        size_t begin;
+        size_t end;
+    };
+    const auto name_char = [&](size_t i) {
+        const unsigned char c = source[i];
+        return std::isalnum(c) || c == '_';
+    };
+    std::vector<Token> tokens;
+    for (size_t i = 0; i < source.size();) {
+        const unsigned char c = source[i];
+        if (std::isspace(c)) {
+            ++i;
+        } else if (c == '#') {
+            while (i < source.size() && source[i] != '\n')
+                ++i;
+        } else if (c == '"') {
+            size_t end = i + 1;
+            while (end < source.size() && source[end] != '"' && source[end] != '\n')
+                end += source[end] == '\\' ? 2 : 1;
+            if (end >= source.size() || source[end] != '"')
+                return source;
+            tokens.push_back({Token::String, i, end + 1});
+            i = end + 1;
+        } else if (std::isalpha(c) || c == '_') {
+            size_t end = i;
+            while (end < source.size()) {
+                if (name_char(end)) {
+                    ++end;
+                } else if (source.compare(end, 2, "::") == 0 && end + 2 < source.size() && name_char(end + 2)) {
+                    end += 2;
+                } else {
+                    break;
+                }
+            }
+            tokens.push_back({Token::Name, i, end});
+            i = end;
+        } else {
+            const bool two = (c == '=' || c == '!' || c == '<' || c == '>') && i + 1 < source.size() && source[i + 1] == '=';
+            tokens.push_back({Token::Symbol, i, i + (two ? 2 : 1)});
+            i += two ? 2 : 1;
+        }
+    }
+    const auto text = [&](size_t index) {
+        return source.substr(tokens[index].begin, tokens[index].end - tokens[index].begin);
+    };
+    const auto bound_to_path_name = [&](size_t index) {
+        return index >= 2 && text(index - 1) == "=" && tokens[index - 2].kind == Token::Name && is_path_key(text(index - 2));
+    };
+
+    std::string result;
+    size_t copied  = 0;
+    int list_depth = 0;
+    int path_list  = -1;
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        const auto& token = tokens[i];
+        if (token.kind == Token::Symbol) {
+            const auto symbol = text(i);
+            if (symbol == "[") {
+                ++list_depth;
+                if (path_list < 0 && bound_to_path_name(i))
+                    path_list = list_depth;
+            } else if (symbol == "]") {
+                if (path_list == list_depth)
+                    path_list = -1;
+                --list_depth;
+            }
+            continue;
+        }
+        if (token.kind != Token::String)
+            continue;
+        const bool loader_argument = i >= 2 && text(i - 1) == "(" && tokens[i - 2].kind == Token::Name && is_loader_name(text(i - 2));
+        if (!bound_to_path_name(i) && !loader_argument && path_list < 0)
+            continue;
+        const auto value = json::parse(text(i), nullptr, false);
+        if (!value.is_string() || value.get_ref<const std::string&>().empty())
+            continue;
+        const auto rewritten = path_without_machine(value.get<std::string>(), roots);
+        if (rewritten == value.get_ref<const std::string&>())
+            continue;
+        result.append(source, copied, token.begin - copied);
+        result += json(rewritten).dump();
+        copied = token.end;
+    }
+    if (copied == 0)
+        return source;
+    result.append(source, copied, std::string::npos);
+    return result;
+}
+
+void remove_generation_info_paths(ServerRuntime& runtime, SDImageVec& results) {
+    if (!runtime.svr_params->path_free_generation_info) {
+        return;
+    }
+    std::vector<std::pair<std::string, std::string>> named_roots;
+    {
+        std::lock_guard<std::mutex> lock(*runtime.lora_mutex);
+        for (const auto& entry : *runtime.lora_cache) {
+            const auto relative = fs::u8path(entry.fullpath).lexically_relative(entry.root).generic_u8string();
+            if (relative.empty() || entry.path.size() < relative.size() ||
+                entry.path.compare(entry.path.size() - relative.size(), relative.size(), relative) != 0) {
+                continue;
+            }
+            std::pair<std::string, std::string> root = {entry.root.u8string(), entry.path.substr(0, entry.path.size() - relative.size())};
+            if (std::find(named_roots.begin(), named_roots.end(), root) == named_roots.end()) {
+                named_roots.push_back(std::move(root));
+            }
+        }
+    }
+    for (const auto* directory : {&runtime.ctx_params->lora_model_dir, &runtime.ctx_params->hires_upscalers_dir}) {
+        if (!directory->empty()) {
+            named_roots.emplace_back(*directory, "");
+        }
+    }
+    for (const auto& root : get_model_roots(*runtime.svr_params)) {
+        named_roots.emplace_back(root.path.u8string(), "");
+    }
+    PathRoots roots;
+    for (const auto& [root, name] : named_roots) {
+        std::error_code error;
+        auto path = fs::absolute(fs::u8path(root), error);
+        if (!error)
+            path = fs::weakly_canonical(path, error);
+        if (!error)
+            roots.emplace_back(path.lexically_normal(), name);
+    }
+    for (int i = 0; i < results.count(); ++i) {
+        results.set_generation_info(i, generation_info_without_paths(results.generation_info(i), roots));
+    }
+}
+
 static bool run_preload_generation(ServerRuntime& runtime, std::string& error_message) {
     if (!sd_ctx_supports_image_generation(runtime.sd_ctx)) {
         if (sd_ctx_supports_video_generation(runtime.sd_ctx)) {
@@ -364,6 +543,11 @@ ArgOptions SDSvrParams::get_options() {
         {"", "--preload",
          "load the configured model at startup with a one-step 256x256 generation; /health reports loading until it finishes",
          true, &preload},
+        {"",
+         "--path-free-generation-info",
+         "keep file-system paths out of generation records: LoRAs by their path under the LoRA directory, other files by name",
+         true,
+         &path_free_generation_info},
     };
 
     auto on_help_arg = [&](int, const char**, int, bool& valid) {
@@ -456,6 +640,7 @@ std::string SDSvrParams::to_string() const {
         << "  cors_origins: " << cors_origins.size() << ",\n"
         << "  media_view: " << std::boolalpha << media_view << ",\n"
         << "  preload: " << std::boolalpha << preload << ",\n"
+        << "  path_free_generation_info: " << std::boolalpha << path_free_generation_info << ",\n"
         << "}";
     return oss.str();
 }

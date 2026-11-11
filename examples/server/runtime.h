@@ -33,6 +33,7 @@ struct SDSvrParams {
     std::string dgl_dir = "dgl";
     bool media_view = true;
     bool preload        = false;
+    bool path_free_generation_info = false;
     std::vector<std::string> model_dirs;
     DGLModelSourceOptions download;
     std::string output_dir;
@@ -164,3 +165,4 @@ void refresh_lora_cache(ServerRuntime& rt);
 std::string get_lora_full_path(ServerRuntime& rt, const std::string& path);
 void refresh_upscaler_cache(ServerRuntime& rt);
 int64_t unix_timestamp_now_ms();
+void remove_generation_info_paths(ServerRuntime& runtime, SDImageVec& results);
