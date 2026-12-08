@@ -81,6 +81,22 @@ def analyse(report: dict, threshold: float) -> dict:
                 if row["where"] not in prev["where"].split(", "):
                     prev["where"] += ", " + row["where"]
     rows = list(seen.values())
+    suppressed = []
+    for result in report.get("Results") or []:
+        for m in result.get("ExperimentalModifiedFindings") or []:
+            v = m.get("Finding") or {}
+            if m.get("Type") != "vulnerability" or not v:
+                continue
+            s, src = score(v)
+            suppressed.append(
+                {
+                    "id": v.get("VulnerabilityID", ""),
+                    "pkg": v.get("PkgName", ""),
+                    "score": s,
+                    "status": m.get("Status", ""),
+                    "statement": m.get("Statement", ""),
+                }
+            )
     over = [r for r in rows if r["score"] is not None and r["score"] >= threshold]
     unscored = [r for r in rows if r["score"] is None]
     gated_unscored = [r for r in unscored if r["severity"] in GATED_UNSCORED]
@@ -97,6 +113,7 @@ def analyse(report: dict, threshold: float) -> dict:
         "eosl": bool(os_.get("EOSL")),
         "trivy": (report.get("Trivy") or {}).get("Version", ""),
         "created": report.get("CreatedAt", ""),
+        "suppressed": sorted(suppressed, key=lambda r: (r["id"], r["pkg"])),
     }
 
 
@@ -192,6 +209,19 @@ def render(
             "No source scores these yet, so they could land at any score.",
             "",
         ] + _table(a["gated_unscored"])
+    if a["suppressed"]:
+        lines += [
+            "",
+            "### Suppressed by VEX",
+            "",
+            "Not gated: a VEX statement (docker/bud/sdcpp.openvex.json) records why each does not apply.",
+            "",
+            "| CVSS | ID | Package | Status | Justification |",
+            "|---:|---|---|---|---|",
+        ]
+        for r in a["suppressed"]:
+            sc = "—" if r["score"] is None else f"{r['score']:.1f}"
+            lines.append(f"| {sc} | {r['id']} | {r['pkg']} | {r['status']} | {r['statement']} |")
     if a["other_unscored"]:
         lines += [
             "",

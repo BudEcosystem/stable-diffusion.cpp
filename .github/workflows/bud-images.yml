@@ -11,7 +11,8 @@ name: "Bud: sd-server images"
 # image fails when any finding scores CVSS >= `threshold` (default 7.0) by the highest base
 # score any source gives it, whether or not a fix exists, or when it cannot be scanned. See
 # scripts/bud/image_cvss_gate.py. A failing image is never pushed; bump the base image instead
-# of the bar.
+# of the bar. The only exceptions are OpenVEX not_affected statements in
+# docker/bud/sdcpp.openvex.json, each with its evidence; the job summary lists what they suppress.
 #
 # Pushes happen on a push to bud/main or a bud-* tag, or on a manual run with `push` ticked.
 # They need the repository secrets REGISTRY_USERNAME and REGISTRY_PASSWORD for
@@ -159,7 +160,10 @@ jobs:
           TRIVY_NO_PROGRESS: 'true'
         run: |
           set -euo pipefail
+          # docker/bud/sdcpp.openvex.json records findings shown not to apply to this image; they
+          # stay in the report (--show-suppressed) and are listed in the gate's summary.
           trivy image --quiet --image-src docker --scanners vuln --list-all-pkgs --timeout 25m \
+            --vex docker/bud/sdcpp.openvex.json --show-suppressed \
             --format json --output "$RUNNER_TEMP/report.json" "$IMAGE"
           trivy convert --quiet --format table --output "$RUNNER_TEMP/report.txt" "$RUNNER_TEMP/report.json"
           trivy convert --quiet --format cyclonedx --output "$RUNNER_TEMP/sbom.cdx.json" "$RUNNER_TEMP/report.json"

@@ -1,0 +1,21 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/BudEcosystem/stable-diffusion.cpp/blob/bud/main/docker/bud/sdcpp.openvex.json",
+  "author": "Bud Ecosystem",
+  "timestamp": "2026-12-08T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2026-102010"},
+      "products": [
+        {"@id": "pkg:deb/ubuntu/libstdc%2B%2B6"},
+        {"@id": "pkg:deb/ubuntu/libgcc-s1"},
+        {"@id": "pkg:deb/ubuntu/libgomp1"},
+        {"@id": "pkg:deb/ubuntu/gcc-14-base"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in erase_if() of the header-only libstdc++ extension __gnu_pbds::priority_queue (binary_heap_tag). That code is instantiated into the programs that use it and is not part of the shared libstdc++, libgcc or libgomp libraries shipped in this image. Neither sd-server, ggml nor the vendored third-party code uses __gnu_pbds (checked at 682da3a). Ubuntu has no fixed gcc-14 for 24.04 (status: needed). Remove this statement once Ubuntu ships one, or if a new dependency uses __gnu_pbds."
+    }
+  ]
+}
