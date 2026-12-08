@@ -330,6 +330,9 @@ ArgOptions SDSvrParams::get_options() {
         {"", "--dgl-dir", "Web UI script directory (default: dgl)", 0, &dgl_dir},
         {"", "--output-dir", "directory for DGL writes and output previews (default: <working directory>/output)", 0,
          &output_dir},
+        {"", "--served-model-name",
+         "model id listed by /v1/models; OpenAI requests naming another model get 404 (default: sd-cpp-local, not enforced)", 0,
+         &served_model_name},
     };
 
     options.int_options = {
@@ -423,6 +426,7 @@ std::string SDSvrParams::to_string() const {
         << "  weight_residency_ttl: " << weight_residency_ttl << ",\n"
         << "  serve_html_path: \"" << serve_html_path << "\",\n"
         << "  dgl_dir: \"" << dgl_dir << "\",\n"
+        << "  served_model_name: \"" << served_model_name << "\",\n"
         << "  api_keys: " << api_keys.size() << ",\n"
         << "  cors_origins: " << cors_origins.size() << ",\n"
         << "  media_view: " << std::boolalpha << media_view << ",\n"

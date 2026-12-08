@@ -500,6 +500,7 @@ configured defaults.
 | `--dgl-dir <path>` | `dgl` | Script directory for the DGL editor |
 | `--output-dir <path>` | `output` | Directory for DGL writes and output previews |
 | `--no-media-view` | Off | Disable the media view endpoint |
+| `--served-model-name <id>` | none | Model id listed by `/v1/models`; OpenAI requests naming another model return `404` |
 | `--max-pending-jobs <count>` | `64` | Maximum async jobs queued or generating |
 | `--completed-ttl-seconds <seconds>` | `600` | Retention time for completed async jobs |
 

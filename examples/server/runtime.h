@@ -33,6 +33,7 @@ struct SDSvrParams {
     std::vector<std::string> model_dirs;
     DGLModelSourceOptions download;
     std::string output_dir;
+    std::string served_model_name;
     std::vector<std::string> api_keys;
     std::string api_key_file;
     std::vector<std::string> cors_origins;

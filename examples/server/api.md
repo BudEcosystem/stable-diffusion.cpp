@@ -513,7 +513,7 @@ Response fields:
 | Field | Type | Notes |
 | --- | --- | --- |
 | `data` | `array<object>` | Available local models |
-| `data[].id` | `string` | Currently fixed to `sd-cpp-local` |
+| `data[].id` | `string` | `--served-model-name`, or `sd-cpp-local` when unset |
 | `data[].object` | `string` | Currently fixed to `model` |
 | `data[].owned_by` | `string` | Currently fixed to `local` |
 
@@ -527,6 +527,9 @@ Response fields:
 ### Notes
 
 - `OpenAI API` is synchronous from the HTTP client's perspective.
+- With `--served-model-name <id>`, a generation or edit request whose `model`
+  is set to another id returns `404` with code `model_not_found`. Requests
+  without `model` are accepted. Without the option, `model` is ignored.
 - Native async job polling is not exposed through this family.
 - Prompt-embedded `<lora:...>` tags are intentionally unsupported.
 
