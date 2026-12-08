@@ -2,10 +2,12 @@ name: "Bud: sd-server images"
 
 # Builds Bud's sd-server images from this fork, scans each one, and publishes it only when the
 # scan passes:
-#   registry.bud.studio/runtime/sdcpp-cpu:<sha7>    docker/bud/Dockerfile.cpu  (all CPU variants)
-#   registry.bud.studio/runtime/sdcpp-cuda:<sha7>   docker/bud/Dockerfile.cuda (sm_75 to sm_120)
-# <sha7> is the first 7 characters of the fork commit the image was built from. Neither image
-# embeds the Web UI (SD_SERVER_BUILD_FRONTEND=OFF).
+#   registry.bud.studio/runtime/sdcpp-cpu:<version>    docker/bud/Dockerfile.cpu  (all CPU variants)
+#   registry.bud.studio/runtime/sdcpp-cuda:<version>   docker/bud/Dockerfile.cuda (sm_75 to sm_120)
+# <version> is Bud's semver for the fork (0.1.0, 0.2.0-rc1, ...), not upstream's: upstream has no
+# release versions. A release also moves :latest, unless it is a pre-release (-rc, -alpha, -beta,
+# ...), as in bud-runtime's release image workflows. Neither image embeds the Web UI
+# (SD_SERVER_BUILD_FRONTEND=OFF).
 #
 # The gate is the one bud-runtime applies to its own images (image-scan-nightly-cvss.yml): an
 # image fails when any finding scores CVSS >= `threshold` (default 7.0) by the highest base
@@ -14,8 +16,9 @@ name: "Bud: sd-server images"
 # of the bar. The only exceptions are OpenVEX not_affected statements in
 # docker/bud/sdcpp.openvex.json, each with its evidence; the job summary lists what they suppress.
 #
-# Pushes happen on a push to bud/main or a bud-* tag, or on a manual run with `push` ticked.
-# They need the repository secrets REGISTRY_USERNAME and REGISTRY_PASSWORD for
+# Only releases are pushed: a pushed git tag bud-v<version> (e.g. bud-v0.1.0) publishes <version>,
+# and so does a manual run with `release_tag` set. Pushes to bud/main and pull requests build and
+# scan both images without publishing them. Releases need the repository secrets REGISTRY_USERNAME and REGISTRY_PASSWORD for
 # registry.bud.studio; without them the images are built and scanned but not pushed.
 
 on:
@@ -23,7 +26,7 @@ on:
     branches:
       - bud/main
     tags:
-      - 'bud-*'
+      - 'bud-v*'
   pull_request:
     branches:
       - bud/main
@@ -33,11 +36,11 @@ on:
       - 'scripts/bud/**'
   workflow_dispatch:
     inputs:
-      push:
-        description: 'Push the images that pass the scan'
+      release_tag:
+        description: 'Version to publish the images that pass the scan as (e.g., 0.1.0); empty builds and scans only'
         required: false
-        type: boolean
-        default: false
+        type: string
+        default: ''
       threshold:
         description: 'CVSS base score at or above which a finding fails its image'
         required: false
@@ -98,24 +101,44 @@ jobs:
         id: meta
         env:
           EVENT: ${{ github.event_name }}
-          PUSH_INPUT: ${{ inputs.push }}
+          REF: ${{ github.ref }}
+          RELEASE_INPUT: ${{ inputs.release_tag }}
           HAS_CREDENTIALS: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
           NAME: ${{ matrix.name }}
         run: |
           set -euo pipefail
-          SHA7="${GITHUB_SHA:0:7}"
-          WANT=false
+          VERSION=""
           case "$EVENT" in
-            push) WANT=true ;;
-            workflow_dispatch) [ "$PUSH_INPUT" = "true" ] && WANT=true ;;
+            push) case "$REF" in refs/tags/bud-v*) VERSION="${REF#refs/tags/bud-v}" ;; esac ;;
+            workflow_dispatch) VERSION="${RELEASE_INPUT#v}" ;;
           esac
-          if [ "$WANT" = "true" ] && [ "$HAS_CREDENTIALS" != "true" ]; then
-            echo "::warning::REGISTRY_USERNAME / REGISTRY_PASSWORD are not set; ${NAME}:${SHA7} is built and scanned but not pushed."
+          if [ -z "$VERSION" ]; then
+            # Not a release: the tag only names the local image for the scan; it is never pushed.
+            echo "image=${REGISTRY}/${NAME}:ci-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+            echo "extra_tags=" >> "$GITHUB_OUTPUT"
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            echo "🏷️  not a release: build and scan only"
+            exit 0
+          fi
+          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::'${VERSION}' is not a semver version (MAJOR.MINOR.PATCH[-PRERELEASE])."
+            exit 1
+          fi
+          EXTRA=""
+          if printf '%s' "$VERSION" | grep -qiE -- '-(rc|alpha|beta|pre|dev|hotfix|snapshot)'; then
+            echo "::notice::Pre-release '${VERSION}': leaving :latest untouched."
+          else
+            EXTRA="${REGISTRY}/${NAME}:latest"
+          fi
+          WANT=true
+          if [ "$HAS_CREDENTIALS" != "true" ]; then
+            echo "::warning::REGISTRY_USERNAME / REGISTRY_PASSWORD are not set; ${NAME}:${VERSION} is built and scanned but not pushed."
             WANT=false
           fi
-          echo "image=${REGISTRY}/${NAME}:${SHA7}" >> "$GITHUB_OUTPUT"
+          echo "image=${REGISTRY}/${NAME}:${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "extra_tags=${EXTRA}" >> "$GITHUB_OUTPUT"
           echo "push=${WANT}" >> "$GITHUB_OUTPUT"
-          echo "🏷️  ${REGISTRY}/${NAME}:${SHA7} (push: ${WANT})"
+          echo "🏷️  ${REGISTRY}/${NAME}:${VERSION} ${EXTRA} (push: ${WANT})"
 
       - name: Set up Docker Buildx
         uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1
@@ -219,7 +242,13 @@ jobs:
         if: steps.meta.outputs.push == 'true'
         env:
           IMAGE: ${{ steps.meta.outputs.image }}
+          EXTRA_TAGS: ${{ steps.meta.outputs.extra_tags }}
         run: |
           set -euo pipefail
           docker push "$IMAGE"
           echo "📦 Pushed \`${IMAGE}\`" >> "$GITHUB_STEP_SUMMARY"
+          for tag in $EXTRA_TAGS; do
+            docker tag "$IMAGE" "$tag"
+            docker push "$tag"
+            echo "📦 Pushed \`${tag}\`" >> "$GITHUB_STEP_SUMMARY"
+          done
