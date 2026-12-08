@@ -214,6 +214,25 @@ static bool build_openai_edit_request(const httplib::Request& req,
     return validate_server_img_gen_request(runtime, request, error_message);
 }
 
+static bool reject_unserved_model(const ServerRuntime& runtime, const std::string& model, httplib::Response& res) {
+    const auto& served = runtime.svr_params->served_model_name;
+    if (served.empty() || model.empty() || model == served) {
+        return false;
+    }
+    res.status = 404;
+    res.set_content(json({{"error", {{"message", "The model '" + model + "' does not exist"}, {"type", "invalid_request_error"}, {"param", "model"}, {"code", "model_not_found"}}}}).dump(),
+                    "application/json");
+    return true;
+}
+
+static std::string requested_json_model(const httplib::Request& req) {
+    const json body = json::parse(req.body, nullptr, false);
+    if (!body.is_object() || !body.contains("model") || !body.at("model").is_string()) {
+        return "";
+    }
+    return body.at("model").get<std::string>();
+}
+
 static bool execute_sync_img_gen_request(ServerRuntime& runtime,
                                          ImgGenJobRequest& request,
                                          SDImageVec& results,
@@ -229,13 +248,17 @@ void register_openai_api_endpoints(httplib::Server& svr, ServerRuntime& rt) {
         json r;
         r["data"] = json::array();
         if (has_current_model(*runtime)) {
-            r["data"].push_back({{"id", "sd-cpp-local"}, {"object", "model"}, {"owned_by", "local"}});
+            const auto& served = runtime->svr_params->served_model_name;
+            r["data"].push_back({{"id", served.empty() ? "sd-cpp-local" : served}, {"object", "model"}, {"owned_by", "local"}});
         }
         res.set_content(r.dump(), "application/json");
     });
 
     routes.post("/v1/images/generations", [runtime](const httplib::Request& req, httplib::Response& res) {
         try {
+            if (reject_unserved_model(*runtime, requested_json_model(req), res)) {
+                return;
+            }
             if (!runtime_supports_generation_mode(*runtime, IMG_GEN)) {
                 res.status = 400;
                 res.set_content(json({{"error", unsupported_generation_mode_error(IMG_GEN)}}).dump(), "application/json");
@@ -309,6 +332,9 @@ void register_openai_api_endpoints(httplib::Server& svr, ServerRuntime& rt) {
 
     routes.post("/v1/images/edits", [runtime](const httplib::Request& req, httplib::Response& res) {
         try {
+            if (reject_unserved_model(*runtime, req.is_multipart_form_data() ? req.form.get_field("model") : "", res)) {
+                return;
+            }
             if (!runtime_supports_generation_mode(*runtime, IMG_GEN)) {
                 res.status = 400;
                 res.set_content(json({{"error", unsupported_generation_mode_error(IMG_GEN)}}).dump(), "application/json");
