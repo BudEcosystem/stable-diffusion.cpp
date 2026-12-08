@@ -1,0 +1,222 @@
+name: "Bud: sd-server images"
+
+# Builds Bud's sd-server images from this fork, scans each one, and publishes it only when the
+# scan passes:
+#   registry.bud.studio/runtime/sdcpp-cpu:<sha7>    docker/bud/Dockerfile.cpu  (all CPU variants)
+#   registry.bud.studio/runtime/sdcpp-cuda:<sha7>   docker/bud/Dockerfile.cuda (sm_75 to sm_120)
+# <sha7> is the first 7 characters of the fork commit the image was built from. Neither image
+# embeds the Web UI (SD_SERVER_BUILD_FRONTEND=OFF).
+#
+# The gate is the one bud-runtime applies to its own images (image-scan-nightly-cvss.yml): an
+# image fails when any finding scores CVSS >= `threshold` (default 7.0) by the highest base
+# score any source gives it, whether or not a fix exists, or when it cannot be scanned. See
+# scripts/bud/image_cvss_gate.py. A failing image is never pushed; bump the base image instead
+# of the bar.
+#
+# Pushes happen on a push to bud/main or a bud-* tag, or on a manual run with `push` ticked.
+# They need the repository secrets REGISTRY_USERNAME and REGISTRY_PASSWORD for
+# registry.bud.studio; without them the images are built and scanned but not pushed.
+
+on:
+  push:
+    branches:
+      - bud/main
+    tags:
+      - 'bud-*'
+  pull_request:
+    branches:
+      - bud/main
+    paths:
+      - '.github/workflows/bud-images.yml'
+      - 'docker/bud/**'
+      - 'scripts/bud/**'
+  workflow_dispatch:
+    inputs:
+      push:
+        description: 'Push the images that pass the scan'
+        required: false
+        type: boolean
+        default: false
+      threshold:
+        description: 'CVSS base score at or above which a finding fails its image'
+        required: false
+        type: string
+        default: '7.0'
+
+concurrency:
+  group: bud-images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: registry.bud.studio/runtime
+  # Same pin as bud-runtime's _image-scan.yml; bump both together.
+  TRIVY_VERSION: 0.76.2
+  TRIVY_SHA256_X64: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+
+jobs:
+  image:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: sdcpp-cpu
+            dockerfile: docker/bud/Dockerfile.cpu
+            submodules: ggml thirdparty/libwebp thirdparty/libwebm
+            build-args: ''
+          - name: sdcpp-cuda
+            dockerfile: docker/bud/Dockerfile.cuda
+            submodules: ggml thirdparty/libwebp thirdparty/libwebm thirdparty/cutlass
+            build-args: |
+              CUDA_VERSION=12.9.1
+              CUDA_ARCHITECTURES=75;80;86;89;90;100;120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch the submodules the build needs
+        env:
+          SUBMODULES: ${{ matrix.submodules }}
+        run: |
+          set -euo pipefail
+          # The Web UI submodule is left out: the images do not embed it.
+          # shellcheck disable=SC2086
+          git submodule update --init --depth 1 $SUBMODULES
+
+      - name: Resolve the tag and whether to push
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSH_INPUT: ${{ inputs.push }}
+          HAS_CREDENTIALS: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          SHA7="${GITHUB_SHA:0:7}"
+          WANT=false
+          case "$EVENT" in
+            push) WANT=true ;;
+            workflow_dispatch) [ "$PUSH_INPUT" = "true" ] && WANT=true ;;
+          esac
+          if [ "$WANT" = "true" ] && [ "$HAS_CREDENTIALS" != "true" ]; then
+            echo "::warning::REGISTRY_USERNAME / REGISTRY_PASSWORD are not set; ${NAME}:${SHA7} is built and scanned but not pushed."
+            WANT=false
+          fi
+          echo "image=${REGISTRY}/${NAME}:${SHA7}" >> "$GITHUB_OUTPUT"
+          echo "push=${WANT}" >> "$GITHUB_OUTPUT"
+          echo "🏷️  ${REGISTRY}/${NAME}:${SHA7} (push: ${WANT})"
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af >/dev/null
+          df -h /
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          build-args: ${{ matrix.build-args }}
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.image }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=${{ matrix.name }}
+
+      - name: Install Trivy ${{ env.TRIVY_VERSION }} (sha256-verified)
+        run: |
+          set -euo pipefail
+          TARBALL="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          DIR="$RUNNER_TEMP/trivy-bin"
+          mkdir -p "$DIR"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$TARBALL" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${TARBALL}"
+          echo "${TRIVY_SHA256_X64}  $RUNNER_TEMP/$TARBALL" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$TARBALL" -C "$DIR" trivy
+          echo "$DIR" >> "$GITHUB_PATH"
+
+      - name: Scan the image
+        id: scan
+        # A failed scan is reported by the gate below (as "could not be scanned"), not here.
+        continue-on-error: true
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TRIVY_NO_PROGRESS: 'true'
+        run: |
+          set -euo pipefail
+          trivy image --quiet --image-src docker --scanners vuln --list-all-pkgs --timeout 25m \
+            --format json --output "$RUNNER_TEMP/report.json" "$IMAGE"
+          trivy convert --quiet --format table --output "$RUNNER_TEMP/report.txt" "$RUNNER_TEMP/report.json"
+          trivy convert --quiet --format cyclonedx --output "$RUNNER_TEMP/sbom.cdx.json" "$RUNNER_TEMP/report.json"
+
+      - name: Check CVSS
+        id: gate
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          SCANNED: ${{ steps.scan.outcome == 'success' }}
+          THRESHOLD: ${{ inputs.threshold || '7.0' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # No -e: the gate's exit code 1 (image fails) is a result, not an error.
+          set +e -uo pipefail
+          if [ "$SCANNED" = "true" ]; then SRC=(--report "$RUNNER_TEMP/report.json"); else SRC=(--missing); fi
+          python3 scripts/bud/image_cvss_gate.py "${SRC[@]}" --image "$IMAGE" --platform linux/amd64 \
+            --threshold "$THRESHOLD" --run-url "$RUN_URL" --output "$RUNNER_TEMP/report.md"
+          code=$?
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in
+            0) echo "failed=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "failed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::image_cvss_gate.py exited $code"; exit "$code" ;;
+          esac
+
+      - name: Upload the scan report and SBOM
+        if: always() && steps.scan.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image-scan-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/report.json
+            ${{ runner.temp }}/report.txt
+            ${{ runner.temp }}/report.md
+            ${{ runner.temp }}/sbom.cdx.json
+          retention-days: 90
+
+      - name: Refuse to publish a failing image
+        if: steps.gate.outputs.failed == 'true'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+        run: |
+          echo "::error::${IMAGE} has findings at CVSS >= threshold, or could not be scanned. It was not pushed. See the job summary."
+          exit 1
+
+      - name: Log in to registry.bud.studio
+        if: steps.meta.outputs.push == 'true'
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: printf '%s' "$REGISTRY_PASSWORD" | docker login "${REGISTRY%%/*}" --username "$REGISTRY_USERNAME" --password-stdin
+
+      - name: Push
+        if: steps.meta.outputs.push == 'true'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE"
+          echo "📦 Pushed \`${IMAGE}\`" >> "$GITHUB_STEP_SUMMARY"
