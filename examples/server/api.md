@@ -523,6 +523,10 @@ Response fields:
 ### Notes
 
 - `OpenAI API` is synchronous from the HTTP client's perspective.
+- With `--max-queued-requests <k>`, a synchronous generation request that
+  would be the `k+1`-th waiting for the model returns `429` with
+  `Retry-After` and code `queue_full`. This also applies to
+  `/sdapi/v1/txt2img` and `/sdapi/v1/img2img`.
 - Native async job polling is not exposed through this family.
 - Prompt-embedded `<lora:...>` tags are intentionally unsupported.
 

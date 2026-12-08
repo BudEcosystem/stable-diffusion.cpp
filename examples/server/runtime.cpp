@@ -278,6 +278,9 @@ ArgOptions SDSvrParams::get_options() {
         {"", "--max-pending-jobs",
          "maximum number of pending async jobs (default: 64)",
          &max_pending_jobs},
+        {"", "--max-queued-requests",
+         "maximum synchronous generation requests waiting for the model; more get 429 (-1 unlimited, 0 none; default: -1)",
+         &max_queued_requests},
         {"", "--completed-ttl-seconds",
          "retention time for completed async jobs in seconds (default: 600)",
          &completed_ttl_seconds},
@@ -330,6 +333,11 @@ bool SDSvrParams::validate() {
         return false;
     }
 
+    if (max_queued_requests < -1) {
+        LOG_ERROR("error: max_queued_requests must be -1 (unlimited) or greater");
+        return false;
+    }
+
     if (completed_ttl_seconds < 0) {
         LOG_ERROR("error: completed_ttl_seconds must be non-negative");
         return false;
@@ -357,6 +365,7 @@ std::string SDSvrParams::to_string() const {
         << "  listen_ip: " << listen_ip << ",\n"
         << "  listen_port: \"" << listen_port << "\",\n"
         << "  max_pending_jobs: " << max_pending_jobs << ",\n"
+        << "  max_queued_requests: " << max_queued_requests << ",\n"
         << "  completed_ttl_seconds: " << completed_ttl_seconds << ",\n"
         << "  weight_residency_ttl: " << weight_residency_ttl << ",\n"
         << "  serve_html_path: \"" << serve_html_path << "\",\n"

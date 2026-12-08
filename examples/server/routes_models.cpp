@@ -1,5 +1,7 @@
 #include "routes.h"
 
+#include <optional>
+
 #include "async_jobs.h"
 #include "model_catalog.h"
 
@@ -27,6 +29,37 @@ public:
     }
 };
 
+class QueuedRequest {
+    AsyncJobManager& manager_;
+    bool queued_ = false;
+
+public:
+    explicit QueuedRequest(const ServerRuntime& runtime)
+        : manager_(*runtime.async_job_manager) {}
+
+    QueuedRequest(const QueuedRequest&)            = delete;
+    QueuedRequest& operator=(const QueuedRequest&) = delete;
+
+    bool enter(int limit) {
+        std::lock_guard<std::mutex> lock(manager_.mutex);
+        if (limit >= 0 && manager_.queued_requests >= static_cast<size_t>(limit))
+            return false;
+        ++manager_.queued_requests;
+        queued_ = true;
+        return true;
+    }
+
+    void leave() {
+        if (!queued_)
+            return;
+        std::lock_guard<std::mutex> lock(manager_.mutex);
+        --manager_.queued_requests;
+        queued_ = false;
+    }
+
+    ~QueuedRequest() { leave(); }
+};
+
 static void model_error(httplib::Response& res, int status, const std::string& code, const std::string& message) {
     res.status = status;
     res.set_content(json({{"error", message}, {"code", code}}).dump(), "application/json");
@@ -38,8 +71,18 @@ httplib::Server::Handler RuntimeRoutes::protect(httplib::Server::Handler handler
         const bool generation = req.path == "/sdapi/v1/txt2img" || req.path == "/sdapi/v1/img2img" ||
                                 req.path == "/v1/images/generations" || req.path == "/v1/images/edits";
         if (generation) {
-            SynchronousContextJob job(*runtime);
-            std::lock_guard<std::mutex> lock(*runtime->sd_ctx_mutex);
+            std::optional<SynchronousContextJob> job;
+            std::unique_lock<std::mutex> lock(*runtime->sd_ctx_mutex, std::try_to_lock);
+            QueuedRequest queued(*runtime);
+            if (!lock.owns_lock() && !queued.enter(runtime->svr_params->max_queued_requests)) {
+                res.set_header("Retry-After", "1");
+                model_error(res, 429, "queue_full", "Too many requests are waiting for the model");
+                return;
+            }
+            job.emplace(*runtime);
+            if (!lock.owns_lock())
+                lock.lock();
+            queued.leave();
             if (!has_current_model(*runtime)) {
                 model_error(res, 503, "model_not_loaded", "No current model is configured");
                 return;
