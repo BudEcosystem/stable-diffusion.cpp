@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string_view>
 
+#include "async_jobs.h"
 #include "common/common.h"
 #include "common/log.h"
 #include "model_catalog.h"
@@ -234,6 +235,64 @@ bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec
     return true;
 }
 
+static bool run_preload_generation(ServerRuntime& runtime, std::string& error_message) {
+    if (!sd_ctx_supports_image_generation(runtime.sd_ctx)) {
+        if (sd_ctx_supports_video_generation(runtime.sd_ctx)) {
+            LOG_WARN("--preload supports image models only; the video model loads on the first request");
+            return true;
+        }
+        error_message = unsupported_generation_mode_error(IMG_GEN);
+        return false;
+    }
+    ImgGenJobRequest request;
+    request.gen_params                            = *runtime.default_gen_params;
+    request.gen_params.width                      = 256;
+    request.gen_params.height                     = 256;
+    request.gen_params.batch_count                = 1;
+    request.gen_params.sample_params.sample_steps = 1;
+    request.gen_params.hires_enabled              = false;
+    request.gen_params.embed_image_metadata       = false;
+    if (!request.gen_params.resolve_and_validate(IMG_GEN, "", runtime.ctx_params->hires_upscalers_dir, true)) {
+        error_message = "invalid default generation parameters";
+        return false;
+    }
+    SDImageVec results;
+    return generate_server_images(runtime.sd_ctx, request, results, error_message);
+}
+
+void preload_server_model(ServerRuntime& runtime) {
+    auto& manager = *runtime.async_job_manager;
+    {
+        std::lock_guard<std::mutex> lock(manager.mutex);
+        ++manager.synchronous_jobs;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    std::string error_message;
+    bool loaded = false;
+    {
+        std::lock_guard<std::mutex> lock(*runtime.sd_ctx_mutex);
+        try {
+            loaded = run_preload_generation(runtime, error_message);
+        } catch (const std::exception& e) {
+            error_message = e.what();
+        }
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    if (loaded) {
+        LOG_INFO("preloaded model in %.2fs", seconds);
+        runtime.models->state = ServerModelState::Ready;
+    } else {
+        LOG_ERROR("model preload failed: %s", error_message.c_str());
+        runtime.models->state = ServerModelState::Failed;
+    }
+    {
+        std::lock_guard<std::mutex> lock(manager.mutex);
+        --manager.synchronous_jobs;
+        manager.record_context_job_completion(*runtime.svr_params);
+    }
+    manager.cv.notify_one();
+}
+
 std::string unsupported_generation_mode_error(SDMode mode) {
     if (const auto* error = sd_get_last_error(); *error) {
         return error;
@@ -286,6 +345,9 @@ ArgOptions SDSvrParams::get_options() {
     options.bool_options = {
         {"", "--color", "colors the logging tags according to level", true, &color},
         {"", "--no-media-view", "disable media file viewing", false, &media_view},
+        {"", "--preload",
+         "load the configured model at startup with a one-step 256x256 generation; /health reports loading until it finishes",
+         true, &preload},
     };
 
     auto on_help_arg = [&](int, const char**, int, bool& valid) {
@@ -364,6 +426,7 @@ std::string SDSvrParams::to_string() const {
         << "  api_keys: " << api_keys.size() << ",\n"
         << "  cors_origins: " << cors_origins.size() << ",\n"
         << "  media_view: " << std::boolalpha << media_view << ",\n"
+        << "  preload: " << std::boolalpha << preload << ",\n"
         << "}";
     return oss.str();
 }
