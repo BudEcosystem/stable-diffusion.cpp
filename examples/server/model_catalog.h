@@ -1,6 +1,7 @@
 #ifndef __SD_EXAMPLES_SERVER_MODEL_CATALOG_H__
 #define __SD_EXAMPLES_SERVER_MODEL_CATALOG_H__
 
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <set>
@@ -36,6 +37,13 @@ struct ServerFileAccess {
     std::set<std::string> configured_files;
 };
 
+enum class ServerModelState {
+    Empty,
+    Loading,
+    Ready,
+    Failed,
+};
+
 struct ServerModels {
     std::shared_mutex model_mutex;
     std::mutex catalog_mutex;
@@ -50,6 +58,7 @@ struct ServerModels {
     json current_files = json::object();
     uint64_t revision = 0;
     json catalog_errors = json::array();
+    std::atomic<ServerModelState> state{ServerModelState::Empty};
 };
 
 struct ServerModelSelection {
