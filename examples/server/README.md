@@ -502,6 +502,7 @@ configured defaults.
 | `--no-media-view` | Off | Disable the media view endpoint |
 | `--served-model-name <id>` | none | Model id listed by `/v1/models`; OpenAI requests naming another model return `404` |
 | `--max-pending-jobs <count>` | `64` | Maximum async jobs queued or generating |
+| `--max-queued-requests <count>` | `-1` | Maximum synchronous generation requests (`/v1/images/*`, `/sdapi/v1/txt2img`, `/sdapi/v1/img2img`) waiting for the model; more get `429` with `Retry-After`. `-1` is unlimited, `0` rejects any request while the model is busy |
 | `--completed-ttl-seconds <seconds>` | `600` | Retention time for completed async jobs |
 
 ### Access

@@ -24,6 +24,7 @@ struct SDSvrParams {
     std::string listen_ip     = "127.0.0.1";
     int listen_port           = 1234;
     int max_pending_jobs      = 64;
+    int max_queued_requests   = -1;
     int completed_ttl_seconds = 600;
     int weight_residency_ttl  = -1;
     std::string serve_html_path;
