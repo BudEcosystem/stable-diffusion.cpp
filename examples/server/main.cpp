@@ -141,6 +141,12 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
+    std::thread preload_worker;
+    if (svr_params.preload && has_current_model(runtime)) {
+        models.state   = ServerModelState::Loading;
+        preload_worker = std::thread(preload_server_model, std::ref(runtime));
+    }
+
     std::thread async_worker(async_job_worker, std::ref(runtime));
 
     SDHttpServer svr(svr_params);
@@ -169,5 +175,7 @@ int main(int argc, const char** argv) {
     }
     async_job_manager.cv.notify_all();
     async_worker.join();
+    if (preload_worker.joinable())
+        preload_worker.join();
     return 0;
 }

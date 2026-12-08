@@ -29,6 +29,7 @@ struct SDSvrParams {
     std::string serve_html_path;
     std::string dgl_dir = "dgl";
     bool media_view = true;
+    bool preload        = false;
     std::vector<std::string> model_dirs;
     DGLModelSourceOptions download;
     std::string output_dir;
@@ -153,6 +154,7 @@ bool runtime_supports_generation_mode(const ServerRuntime& runtime, SDMode mode)
 bool has_current_model(const ServerRuntime& runtime);
 void configure_server_file_access(ServerModels& models, const SDSvrParams& params, const SDContextParams& config);
 bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec& results, std::string& error_message);
+void preload_server_model(ServerRuntime& runtime);
 std::string unsupported_generation_mode_error(SDMode mode);
 void refresh_lora_cache(ServerRuntime& rt);
 std::string get_lora_full_path(ServerRuntime& rt, const std::string& path);

@@ -371,7 +371,12 @@ For example, run this Z-Image Turbo configuration from the build directory:
 `-v` enables verbose logging, and `--cfg-scale 1.0` sets the default CFG scale.
 
 The model specified on the command line is the initial model for API clients.
-Its components load when needed. The UI offers **Current server model** with
+Its components load when needed. With `--preload`, the server instead runs one
+one-step 256×256 generation with the default generation options right after it
+starts listening, so the first request does not pay the load. Requests wait for it,
+and `GET /health` returns `503` `loading` until it finishes, then `200`, or
+`503` `error` if it fails. Add `--eager-load` to read all weights during that
+load. `--preload` loads image models only. The UI offers **Current server model** with
 generation defaults and controls for the active configuration. Generating with
 a catalog recipe makes that selection the current model.
 
@@ -520,8 +525,9 @@ Authentication failures return `401` with a `WWW-Authenticate` Bearer challenge.
 Protected responses include `Cache-Control: no-store`.
 
 `GET /health` is served without a key so orchestrators can probe it. It returns
-`200` with `{"status":"ok"}` when a model is configured, and `503` with
-`loading`, `error` or `no_model` otherwise. It reports nothing else.
+`200` with `{"status":"ok"}` when a model is configured (and, with `--preload`,
+loaded), and `503` with `loading`, `error` or `no_model` otherwise. It reports
+nothing else.
 
 The server rejects requests from other browser origins with `403` unless their
 origin is listed in `--cors-origins`. For a reverse proxy that preserves the
