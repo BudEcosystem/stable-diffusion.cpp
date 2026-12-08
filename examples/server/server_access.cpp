@@ -93,8 +93,12 @@ static bool is_web_ui_request(const httplib::Request& req) {
     return req.method == "GET" && req.path == "/";
 }
 
+static bool is_health_request(const httplib::Request& req) {
+    return (req.method == "GET" || req.method == "HEAD") && req.path == "/health";
+}
+
 static bool requires_api_key(const SDSvrParams& params, const httplib::Request& req) {
-    return !params.api_keys.empty() && req.method != "OPTIONS" && !is_web_ui_request(req);
+    return !params.api_keys.empty() && req.method != "OPTIONS" && !is_web_ui_request(req) && !is_health_request(req);
 }
 
 static bool api_key_matches(const std::vector<std::string>& keys, std::string_view key) {

@@ -8,6 +8,10 @@ The server currently exposes three API families:
 - `Stable Diffusion WebUI API` under `/sdapi/v1/...`
 - `sdcpp API` under `/sdcpp/v1/...`
 
+`GET /health` returns `200` with `{"status":"ok"}` when a model is configured,
+and `503` with `{"status":"loading"}`, `{"status":"error"}` or
+`{"status":"no_model"}` otherwise. It does not require an API key.
+
 The `sdcpp API` is the native API surface.
 Its request schema is the same schema used by `sd_cpp_extra_args`.
 

@@ -95,3 +95,17 @@ void register_model_endpoints(httplib::Server& svr, ServerRuntime& runtime) {
         res.set_content(model_status(runtime).dump(), "application/json");
     });
 }
+
+void register_health_endpoint(httplib::Server& svr, ServerRuntime& runtime) {
+    // Served without an API key for orchestrator probes, so it reports only the state.
+    svr.Get("/health", [&runtime](const httplib::Request&, httplib::Response& res) {
+        const auto state = runtime.models->state.load();
+        const char* name = state == ServerModelState::Ready     ? "ok"
+                           : state == ServerModelState::Loading ? "loading"
+                           : state == ServerModelState::Failed  ? "error"
+                                                                : "no_model";
+        res.status       = state == ServerModelState::Ready ? 200 : 503;
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(json({{"status", name}}).dump(), "application/json");
+    });
+}

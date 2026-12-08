@@ -519,6 +519,10 @@ DGL scripts and media previews use the server that serves the Web UI.
 Authentication failures return `401` with a `WWW-Authenticate` Bearer challenge.
 Protected responses include `Cache-Control: no-store`.
 
+`GET /health` is served without a key so orchestrators can probe it. It returns
+`200` with `{"status":"ok"}` when a model is configured, and `503` with
+`loading`, `error` or `no_model` otherwise. It reports nothing else.
+
 The server rejects requests from other browser origins with `403` unless their
 origin is listed in `--cors-origins`. For a reverse proxy that preserves the
 public Host header, include its full public origin in that list, such as

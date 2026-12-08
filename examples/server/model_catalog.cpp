@@ -717,6 +717,7 @@ void initialize_server_models(ServerRuntime& runtime) {
             {"features", features},
         };
         models.current_recipe["effective_features"] = resolve_recipe_features(models.current_recipe);
+        models.state                                = ServerModelState::Ready;
     }
     refresh_model_catalog(runtime);
 }
@@ -834,5 +835,6 @@ bool set_current_model(ServerRuntime& runtime, ServerModelSelection&& selection,
     models.current_recipe       = std::move(selection.recipe);
     models.current_files        = std::move(selection.files);
     ++models.revision;
+    models.state = ServerModelState::Ready;
     return true;
 }
