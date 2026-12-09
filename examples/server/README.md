@@ -531,6 +531,9 @@ Protected responses include `Cache-Control: no-store`.
 loaded), and `503` with `loading`, `error` or `no_model` otherwise. It reports
 nothing else.
 
+`GET /metrics` is also served without a key, for Prometheus scrapes. It reports
+counts and states only, never request content; see [api.md](api.md#metrics).
+
 The server rejects requests from other browser origins with `403` unless their
 origin is listed in `--cors-origins`. For a reverse proxy that preserves the
 public Host header, include its full public origin in that list, such as

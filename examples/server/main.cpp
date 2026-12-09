@@ -165,6 +165,7 @@ int main(int argc, const char** argv) {
     register_dgl_endpoints(svr, runtime);
     register_model_endpoints(svr, runtime);
     register_health_endpoint(svr, runtime);
+    register_metrics_endpoint(svr, runtime);
 
     LOG_INFO("listening on: http://%s:%d\n", svr_params.listen_ip.c_str(), svr_params.listen_port);
     svr.listen(svr_params.listen_ip, svr_params.listen_port);

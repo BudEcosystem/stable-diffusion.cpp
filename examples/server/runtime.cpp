@@ -1,6 +1,7 @@
 #include "runtime.h"
 
 #include "common/media_io.h"
+#include "metrics.h"
 
 #include <algorithm>
 #include <cctype>
@@ -217,7 +218,7 @@ bool has_current_model(const ServerRuntime& runtime) {
     return !runtime.ctx_params->model_path.empty() || !runtime.ctx_params->diffusion_model_path.empty();
 }
 
-bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec& results, std::string& error_message) {
+static bool generate_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec& results, std::string& error_message) {
     auto params = request.to_image_opt();
     PromptImageCallbackGuard prompt_images(ctx, request.gen_params);
     sd_result_t* generated = nullptr;
@@ -232,6 +233,13 @@ bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec
         error_message = "generate_image returned no results";
         return false;
     }
+    return true;
+}
+
+bool generate_server_images(sd_ctx_t* ctx, ImgGenJobRequest& request, SDImageVec& results, std::string& error_message) {
+    if (!generate_images(ctx, request, results, error_message))
+        return false;
+    server_metrics().add_images(static_cast<uint64_t>(results.count()));
     return true;
 }
 
@@ -257,7 +265,8 @@ static bool run_preload_generation(ServerRuntime& runtime, std::string& error_me
         return false;
     }
     SDImageVec results;
-    return generate_server_images(runtime.sd_ctx, request, results, error_message);
+    // The warm-up image is not served, so it is not counted in sdcpp_images_total.
+    return generate_images(runtime.sd_ctx, request, results, error_message);
 }
 
 void preload_server_model(ServerRuntime& runtime) {

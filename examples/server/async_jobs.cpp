@@ -1,6 +1,7 @@
 // Extracted from main.cpp during server refactor.
 
 #include "async_jobs.h"
+#include "metrics.h"
 
 #include <algorithm>
 #include <chrono>
@@ -377,6 +378,7 @@ bool execute_img_gen_job(ServerRuntime& runtime,
 
     {
         std::lock_guard<std::mutex> lock(*runtime.sd_ctx_mutex);
+        RunningGeneration running;
         if (!prepare_native_job(runtime, job, error_message)) {
             return false;
         }
@@ -452,6 +454,7 @@ bool execute_vid_gen_job(ServerRuntime& runtime,
 
     {
         std::lock_guard<std::mutex> lock(*runtime.sd_ctx_mutex);
+        RunningGeneration running;
         if (!prepare_native_job(runtime, job, error_message)) {
             return false;
         }
@@ -765,6 +768,7 @@ static sd_status_t execute_dgl_job(ServerRuntime& runtime,
             std::lock_guard<std::mutex> lock(*runtime.sd_ctx_mutex);
             if (job.cancel_requested.load())
                 return SD_STATUS_CANCELLED;
+            RunningGeneration running;
             auto* ctx = sd_ctx_get_dgl_ctx(runtime.sd_ctx);
             JobProgressGuard progress(runtime.sd_ctx, job);
             if (progress.status() != SD_STATUS_OK) {

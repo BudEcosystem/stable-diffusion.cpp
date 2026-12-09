@@ -1,8 +1,10 @@
 #include "routes.h"
 
+#include <chrono>
 #include <optional>
 
 #include "async_jobs.h"
+#include "metrics.h"
 #include "model_catalog.h"
 
 class SynchronousContextJob {
@@ -87,7 +89,12 @@ httplib::Server::Handler RuntimeRoutes::protect(httplib::Server::Handler handler
                 model_error(res, 503, "model_not_loaded", "No current model is configured");
                 return;
             }
+            RunningGeneration running;
+            const auto start = std::chrono::steady_clock::now();
             handler(req, res);
+            if (res.status == 200)
+                server_metrics().observe_generation(
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
         } else {
             handler(req, res);
         }
@@ -150,5 +157,20 @@ void register_health_endpoint(httplib::Server& svr, ServerRuntime& runtime) {
         res.status       = state == ServerModelState::Ready ? 200 : 503;
         res.set_header("Cache-Control", "no-store");
         res.set_content(json({{"status", name}}).dump(), "application/json");
+    });
+}
+
+void register_metrics_endpoint(httplib::Server& svr, ServerRuntime& runtime) {
+    // Served without an API key for Prometheus scrapes, so it reports only counts and states.
+    svr.Get("/metrics", [&runtime](const httplib::Request&, httplib::Response& res) {
+        size_t queued = 0;
+        {
+            auto& manager = *runtime.async_job_manager;
+            std::lock_guard<std::mutex> lock(manager.mutex);
+            queued = manager.queued_requests;
+        }
+        const bool loaded = runtime.models->state.load() == ServerModelState::Ready;
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(server_metrics().render(queued, loaded), "text/plain; version=0.0.4; charset=utf-8");
     });
 }

@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string_view>
 
+#include "metrics.h"
 #include "runtime.h"
 
 static bool is_registered_option(const std::vector<ArgOptions>& groups, std::string_view name) {
@@ -93,12 +94,13 @@ static bool is_web_ui_request(const httplib::Request& req) {
     return req.method == "GET" && req.path == "/";
 }
 
-static bool is_health_request(const httplib::Request& req) {
-    return (req.method == "GET" || req.method == "HEAD") && req.path == "/health";
+// Probe and scrape endpoints: they report only states and counts, never request content.
+static bool is_probe_request(const httplib::Request& req) {
+    return (req.method == "GET" || req.method == "HEAD") && (req.path == "/health" || req.path == "/metrics");
 }
 
 static bool requires_api_key(const SDSvrParams& params, const httplib::Request& req) {
-    return !params.api_keys.empty() && req.method != "OPTIONS" && !is_web_ui_request(req) && !is_health_request(req);
+    return !params.api_keys.empty() && req.method != "OPTIONS" && !is_web_ui_request(req) && !is_probe_request(req);
 }
 
 static bool api_key_matches(const std::vector<std::string>& keys, std::string_view key) {
@@ -232,6 +234,8 @@ SDHttpServer::SDHttpServer(const SDSvrParams& params) {
     });
 
     set_post_routing_handler([&params](const httplib::Request& req, httplib::Response& res) {
+        // Every final status, including 401/403 answered before routing and 429 from the queue bound.
+        server_metrics().record_request(req.path, res.status);
         if (close_after_response_) {
             res.headers.erase("Connection");
             res.headers.erase("Keep-Alive");

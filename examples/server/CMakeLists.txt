@@ -69,6 +69,7 @@ add_executable(${TARGET}
     ../common/media_io.cpp
     main.cpp
     server_access.cpp
+    metrics.cpp
     runtime.cpp
     model_catalog.cpp
     routes_models.cpp
@@ -115,3 +116,13 @@ if(WIN32 AND NOT MSVC)
 endif()
 
 target_compile_features(${TARGET} PUBLIC c_std_11 cxx_std_17)
+
+option(SD_SERVER_BUILD_TESTS "Build sd-server unit tests" OFF)
+if(SD_SERVER_BUILD_TESTS)
+    enable_testing()
+    add_executable(sd-server-metrics-test metrics_test.cpp metrics.cpp)
+    target_include_directories(sd-server-metrics-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(sd-server-metrics-test PRIVATE Threads::Threads)
+    target_compile_features(sd-server-metrics-test PRIVATE cxx_std_17)
+    add_test(NAME sd-server-metrics COMMAND sd-server-metrics-test)
+endif()
