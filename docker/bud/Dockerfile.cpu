@@ -26,6 +26,36 @@ RUN cmake . -B ./build \
 # A bare --parallel runs unbounded make jobs and starved a 4-vCPU CI runner to death.
 RUN cmake --build ./build --config Release --parallel "$(nproc)"
 
+# TAESD decoders (madebyollin/taesd for SD 1.x/2.x, madebyollin/taesdxl for SDXL), MIT. Baked in so
+# a CPU deployment can pass --taesd /opt/bud/taesd/<name>.safetensors: decode drops from ~15 s to
+# ~1.7 s per 512x512 image on a 9554 with 8 threads. Each file is pinned to a Hugging Face revision
+# and checked against its LFS sha256; a changed upstream file fails the build.
+FROM ubuntu:$UBUNTU_VERSION AS taesd
+
+ARG TAESD_REVISION=614f76814bbe30edbe2e627ace1c2234c81a2c0e
+ARG TAESD_SHA256=db169d69145ec4ff064e49d99c95fa05d3eb04ee453de35824a6d0f325513549
+ARG TAESDXL_REVISION=b20258aaef75ef61e659c1e0f14f251cf0ad153e
+ARG TAESDXL_SHA256=ff4824aca94dd6111e0340fa749347fb74101060d9712cb5ef1ca8f1cf17502f
+ARG TAESD_LICENSE_COMMIT=fdbae2df989db95761f482efb8977e1182fb68d2
+ARG TAESD_LICENSE_SHA256=261497cf8e9ed613ed1fa5ddf48af32cdf50545b2ccd9edd7eacc91fb9255d6e
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl ca-certificates && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /opt/bud/taesd && cd /opt/bud/taesd && \
+    curl -fsSL --retry 3 -o taesd.safetensors \
+      "https://huggingface.co/madebyollin/taesd/resolve/${TAESD_REVISION}/diffusion_pytorch_model.safetensors" && \
+    curl -fsSL --retry 3 -o taesdxl.safetensors \
+      "https://huggingface.co/madebyollin/taesdxl/resolve/${TAESDXL_REVISION}/diffusion_pytorch_model.safetensors" && \
+    curl -fsSL --retry 3 -o /opt/bud/taesd.LICENSE \
+      "https://raw.githubusercontent.com/madebyollin/taesd/${TAESD_LICENSE_COMMIT}/LICENSE" && \
+    printf '%s  %s\n' \
+      "${TAESD_SHA256}" taesd.safetensors \
+      "${TAESDXL_SHA256}" taesdxl.safetensors \
+      "${TAESD_LICENSE_SHA256}" /opt/bud/taesd.LICENSE | sha256sum --check --strict
+
 FROM ubuntu:$UBUNTU_VERSION AS runtime
 
 # sd-server needs no package manager at run time. Removing apt (and what only it and a few
@@ -42,6 +72,8 @@ RUN apt-get update && \
     rm -rf /var/cache/apt /var/lib/apt /etc/apt
 
 COPY --from=build /usr/share/doc/libssl-dev/copyright /usr/share/licenses/sd.cpp/openssl.txt
+COPY --from=taesd /opt/bud/taesd /opt/bud/taesd
+COPY --from=taesd /opt/bud/taesd.LICENSE /usr/share/licenses/sd.cpp/taesd.txt
 COPY --from=build /sd.cpp/build/bin /sd.cpp/bin
 RUN printf '#!/bin/sh\nexec /sd.cpp/bin/sd-cli "$@"\n' > /sd-cli && \
     printf '#!/bin/sh\nexec /sd.cpp/bin/sd-server "$@"\n' > /sd-server && \
