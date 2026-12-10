@@ -21,6 +21,7 @@ struct TensorStorage {
     bool is_f8_e5m2             = false;
     bool is_f64                 = false;
     bool is_i64                 = false;
+    bool swap_halves            = false;  // diffusers AdaLayerNormContinuous stores (scale, shift); BFL/SD3 read (shift, scale)
     bool is_int8_tensorwise     = false;
     int w4_convrot_kind         = 0;
     bool int8_convrot           = false;

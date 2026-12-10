@@ -94,7 +94,13 @@ void ModelLoader::rebuild_catalog() {
                 continue;
             for (auto& entry : prefixed_tensors(file.tensors, file.prefix)) {
                 TensorStorage tensor            = std::move(entry.second);
+                const std::string source_name   = tensor.name;
                 tensor.name                     = convert_tensor_name(tensor.name, version);
+                // diffusers' norm_out.linear emits (scale, shift); the original final layer chunks (shift, scale)
+                if ((ends_with(source_name, "norm_out.linear.weight") || ends_with(source_name, "norm_out.linear.bias")) &&
+                    tensor.name.find("final_layer.adaLN_modulation.1.") != std::string::npos) {
+                    tensor.swap_halves = true;
+                }
                 tensor_storage_map[tensor.name] = std::move(tensor);
             }
         }

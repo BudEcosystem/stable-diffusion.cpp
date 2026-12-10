@@ -1066,6 +1066,7 @@ std::vector<MmapTensorStore> ModelLoader::mmap_tensors(std::map<std::string, ggm
 
             if (tensor_storage.is_f64 ||
                 tensor_storage.is_i64 ||
+                tensor_storage.swap_halves ||
 #ifdef SD_USE_UPSTREAM_GGML
                 tensor_storage.is_f8_e4m3 ||
                 tensor_storage.is_f8_e5m2 ||
@@ -1383,6 +1384,11 @@ bool ModelLoader::load_tensors(on_new_tensor_cb_t on_new_tensor_cb,
                     read_time_ms.fetch_add(t1 - t0);
 
                     t0 = ggml_time_ms();
+                    if (tensor_storage.swap_halves) {
+                        // outermost dim = output features: swapping the two byte halves swaps (scale, shift)
+                        const size_t half = tensor_storage.nbytes_to_read() / 2;
+                        std::swap_ranges(read_buf, read_buf + half, read_buf + half);
+                    }
                     if (tensor_storage.is_f64) {
                         f64_to_f32_vec((double*)read_buf, (float*)target_buf, tensor_storage.nelements());
                     } else if (tensor_storage.is_i64) {
