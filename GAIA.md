@@ -62,9 +62,12 @@ once every zip has built, publishes them, their `SHA256SUMS` and a body that
 lists each zip's size and sha256 as the tag's GitHub release. The zips are the
 Linux x86_64 processor zip, CUDA 12.8 on x86_64, CUDA 13.4 on aarch64, the
 aarch64 processor zip (ARMv8.0 floor), Vulkan on x86_64 and ROCm 10.0 on
-x86_64, each built on Ubuntu 24.04 with upstream's `ubuntu-latest-cmake`
-options and the web frontend off, so their files carry the names upstream's
-own release zips use. `RELEASES.md` records, per release, every zip's size and
+x86_64, each built with upstream's `ubuntu-latest-cmake` options and the web
+frontend off, so their files carry the names upstream's own release zips use.
+A zip asks for the glibc of the root it is built in, and its name says which:
+the x86_64 zips build in Ubuntu 22.04 (glibc 2.35, the floor Gaia promises;
+the job fails if any file asks for a newer `GLIBC_` version), the aarch64
+zips on Ubuntu 24.04. `RELEASES.md` records, per release, every zip's size and
 digest, the CUDA architectures, the AMD GPU targets and where that list comes
 from, and the libraries each zip asks the machine or Gaia's runtimes for.
 Gaia's recipe reads its urls, sizes and digests from the published release;
