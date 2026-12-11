@@ -9,6 +9,80 @@ downloaded back from GitHub with `sha256sum -c SHA256SUMS`; none was typed.
 Gaia's recipe rows pin a zip by its url, size and digest, and the tag is the
 fork pin.
 
+## gaia-master-1079-a3c49b1-4 (11 December 2026)
+
+- Release: https://github.com/BudEcosystem/stable-diffusion.cpp/releases/tag/gaia-master-1079-a3c49b1-4
+- Tag commit: `f9baee572a322ef8c2aa8e23bb1d842f424ff37f` (`sd-server --version`
+  says `stable-diffusion.cpp version gaia-master-1079-a3c49b1-4, commit f9baee5`
+  in every job). Annotated tag object `6d5298a807aae9ba9b3db346580982c098805a3e`.
+- Workflow run: https://github.com/BudEcosystem/stable-diffusion.cpp/actions/runs/48758927829
+- Patch-stack base and patches: unchanged from `-3` (upstream `master-1079-a3c49b1`,
+  the six patches of GAIA.md's table, the same submodule pins). The only change
+  is the workflow: every x86_64 zip is built in an Ubuntu 22.04 root.
+
+### Why -4: the glibc floor
+
+The x86_64 zips of `-3` were built on Ubuntu 24.04 and ask for `GLIBC_2.38`
+(glibc 2.38's headers turn `strtol`, `strtoll`, `strtoul`, `strtoull` and
+`sscanf` into their C23 `__isoc23_*` entry points) and `GLIBCXX_3.4.32` (GCC
+13's `std::ios_base_library_init`), so on Ubuntu 22.04 (glibc 2.35,
+`GLIBCXX_3.4.30`), the floor Gaia promises, they do not start. In `-4`:
+
+- linux-x86_64, vulkan-x64 and rocm-x64 build in an `ubuntu:22.04` container
+  (GCC 11.4, glibc 2.35), cuda-x64 in `nvidia/cuda:12.8.2-devel-ubuntu22.04`
+  (the same CUDA 12.8.2 as `-3`).
+- Ubuntu 22.04 has no `glslc` and only Vulkan 1.3.204 headers, so vulkan-x64
+  takes the headers, `glslc` and SPIRV-Headers from LunarG's Vulkan SDK
+  1.3.296.0 (the oldest LunarG still serves; 24.04's 1.3.275 is no longer
+  offered), its tarball checked against LunarG's published sha256. Its `glslc`
+  probe gives the same shader features as `-3`'s Ubuntu 24.04 `glslc` 2023.8
+  (cooperative matrix yes; integer dot product, bf16, fp8/fp4, cooperative
+  matrix 2 no), so the same shaders are built.
+- ROCm 10.0.0 from the same wheels, the same 23 GPU targets.
+- Each x86_64 job now fails if any file asks for a `GLIBC_` version newer than
+  2.35 (`GLIBC_FLOOR` in the workflow).
+- The x86_64 zips' names say `Ubuntu-22.04` (the root they were built in); the
+  aarch64 zips keep `Ubuntu-24.04`.
+- The aarch64 jobs are unchanged and still build on Ubuntu 24.04: they ask for
+  `GLIBC_2.38` and `GLIBCXX_3.4.32`, which the GB10's Ubuntu 24.04 has.
+
+### The zips
+
+The sizes and digests are those of the release body and `SHA256SUMS` the
+release job wrote, checked against the zips downloaded back from GitHub with
+`sha256sum -c SHA256SUMS` (every zip `OK`). Every asset's url is
+`https://github.com/BudEcosystem/stable-diffusion.cpp/releases/download/gaia-master-1079-a3c49b1-4/<asset>`.
+Each zip holds the same file names as its `-3` counterpart.
+
+| Job | Asset | Size (bytes) | sha256 | Newest GLIBC_ / GLIBCXX_ asked |
+|---|---|---|---|---|
+| linux-x86_64 (processor) | `sd-gaia-master-1079-a3c49b1-4-bin-Linux-Ubuntu-22.04-x86_64.zip` | 26818072 | `e1a8d28c8aa7f9c21aeb691ace129fef4bb9f86eaefbe3c454fa7f0740920b71` | 2.34 / 3.4.30 |
+| cuda-x64 | `sd-gaia-master-1079-a3c49b1-4-bin-Linux-Ubuntu-22.04-x86_64-cuda-12.8.zip` | 166106776 | `b3cf56a34a2200b604b50f27b74efe0b95af8ec92e37889c36100d916cee0940` | 2.34 / 3.4.30 |
+| vulkan-x64 | `sd-gaia-master-1079-a3c49b1-4-bin-Linux-Ubuntu-22.04-x86_64-vulkan.zip` | 37181386 | `985e82af89d4e9ce6e9a5abe73f98605355f2bed651d60eba29f6546e0ee8b38` | 2.34 / 3.4.30 |
+| rocm-x64 | `sd-gaia-master-1079-a3c49b1-4-bin-Linux-Ubuntu-22.04-x86_64-rocm-10.0.zip` | 255661464 | `089057a525e755224072513c6ff1974c990baf4d032a481040a204ff4f7934bc` | 2.34 / 3.4.30 |
+| cuda-arm64 | `sd-gaia-master-1079-a3c49b1-4-bin-Linux-Ubuntu-24.04-aarch64-cuda-13.4.zip` | 225181700 | `53d3dccc1dd1c99cd3bb2edc63ad9fc2473652a966dc6d3ebf137c9bf7d97e7e` | 2.38 / 3.4.32 |
+| cpu-arm64-v8.0 (processor) | `sd-gaia-master-1079-a3c49b1-4-bin-Linux-Ubuntu-24.04-aarch64.zip` | 23552465 | `750d4e71fdcf2a9c158c56fe0bd955b9b1595fbcecb6e2de2f13d50c3f397c0f` | 2.38 / 3.4.32 |
+
+### What each zip asks for
+
+The newest versions above were read with `readelf --version-info` over every
+file of the downloaded zips. The libraries asked from outside the zip are
+those of `-3` (its "What each zip asks for" table holds for `-4` unchanged): no
+zip carries a CUDA, ROCm or Vulkan runtime; cuda-x64 asks for libcuda.so.1,
+libcudart.so.12, libcublas.so.12 and libcublasLt.so.12, cuda-arm64 the same
+with `.13`, vulkan-x64 libvulkan.so.1, rocm-x64 libamdhip64.so.7,
+libhipblas.so.3 and librocblas.so.5, beside libc, libm, libgcc_s,
+libstdc++, libgomp and the loader. The CUDA device code (`cuobjdump`), the 23
+AMD GPU targets and the ARMv8.0 checks read in the tag's jobs are those of
+`-3`.
+
+The x86_64 programs started on an Ubuntu 22.04 root: the processor, Vulkan
+and ROCm jobs ran their `sd-server --version` inside the `ubuntu:22.04`
+container (libc6 2.35-0ubuntu3.19, per the jobs' apt logs) before packing,
+and the CUDA job inside `nvidia/cuda:12.8.2-devel-ubuntu22.04` (its libc6
+version is not in the log). None of the `-4` zips has yet been run on its
+device.
+
 ## gaia-master-1079-a3c49b1-3 (16 November 2026)
 
 - Release: https://github.com/BudEcosystem/stable-diffusion.cpp/releases/tag/gaia-master-1079-a3c49b1-3
