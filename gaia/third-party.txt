@@ -15,7 +15,9 @@
 #   file                    <file> -> <name in licenses/>          whole file
 #   lines                   <file> | <first line has> | <last line has> -> <name>
 #   head                    <file>[ ; <another place>] | <must hold> -> <name>
-#                           the file's leading comment (a toolkit header)
+#                           the file's leading comment (a toolkit header);
+#                           @SPDX@ in its licence line is the SPDX identifier
+#                           that comment states, read from the job's toolkit
 #   none                    <path> (the source states no licence)
 #   note                    one more line for the notices
 
@@ -192,41 +194,41 @@ in: libstable-diffusion.so (CUDA zips only)
 name: CUDA toolkit headers (cuda_fp16.hpp, cuda_bf16.hpp and others compiled into device code)
 targets: cuda
 version: CUDA $CUDA_TOOLKIT
-licence: NVIDIA's notice in the headers (the CUDA toolkit's licence agreement); no NVIDIA library is in this zip
-head: $CUDA_ROOT/include/cuda_fp16.hpp | NOTICE TO LICENSEE -> cuda-headers.txt
+licence: NVIDIA's notice in the headers, under the CUDA toolkit's licence agreement (@SPDX@); no NVIDIA library is in this zip
+head: $CUDA_ROOT/include/cuda_fp16.hpp | NVIDIA -> cuda-headers.txt
 in: libggml-cuda.so, libstable-diffusion.so (CUDA zips only)
 
 name: CUB (the CUDA toolkit's, compiled into ggml's sort kernels)
 targets: cuda
 version: CUDA $CUDA_TOOLKIT
-licence: BSD-3-Clause (text in its header)
-head: $CUDA_ROOT/include/cub/cub.cuh ; $CUDA_ROOT/include/cccl/cub/cub.cuh | Redistribution and use -> cub.txt
+licence: as its header states (@SPDX@)
+head: $CUDA_ROOT/include/cub/cub.cuh ; $CUDA_ROOT/include/cccl/cub/cub.cuh | Copyright -> cub.txt
 in: libggml-cuda.so (CUDA zips only)
 
 name: libcu++ (the CUDA toolkit's, included by CUB)
 targets: cuda
 version: CUDA $CUDA_TOOLKIT
-licence: Apache-2.0 WITH LLVM-exception (SPDX identifier in its header; the text is named by link)
-head: $CUDA_ROOT/include/cuda/std/version ; $CUDA_ROOT/include/cccl/cuda/std/version | SPDX-License-Identifier -> libcudacxx.txt
+licence: as its header states (@SPDX@; the full text is named by link)
+head: $CUDA_ROOT/include/cuda/std/version ; $CUDA_ROOT/include/cccl/cuda/std/version | SPDX -> libcudacxx.txt
 in: libggml-cuda.so (CUDA zips only)
 
 name: Vulkan-Hpp (vulkan.hpp, from the Vulkan SDK)
 targets: vulkan
 version: Vulkan SDK $VULKAN_SDK_VERSION
-licence: Apache-2.0 OR MIT (SPDX identifier in its header)
+licence: as its header states (@SPDX@)
 head: $VULKAN_SDK/include/vulkan/vulkan.hpp | SPDX-License-Identifier -> vulkan-hpp.txt
 in: libggml-vulkan.so (Vulkan zip only)
 
 name: SPIRV-Headers (spirv.hpp, from the Vulkan SDK)
 targets: vulkan
 version: Vulkan SDK $VULKAN_SDK_VERSION
-licence: the Khronos licence in its header
+licence: the Khronos licence in its header (@SPDX@)
 head: $VULKAN_SDK/include/spirv/unified1/spirv.hpp | Khronos -> spirv-headers.txt
 in: libggml-vulkan.so (Vulkan zip only)
 
 name: HIP headers (from AMD's ROCm, compiled into device code)
 targets: rocm
 version: ROCm $ROCM_VERSION
-licence: the licence in its header (AMD)
+licence: the licence in its header (@SPDX@)
 head: $ROCM_PATH/include/hip/hip_runtime.h | Copyright -> hip-headers.txt
 in: libggml-hip.so, libstable-diffusion.so (ROCm zip only)

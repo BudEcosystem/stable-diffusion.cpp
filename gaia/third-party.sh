@@ -89,7 +89,7 @@ stanza() {
   if [ "$targets" != all ] && [[ ",$targets," != *",$target,"* ]]; then
     return 0
   fi
-  local v="" file text src from to rest dest alts must alt found p t
+  local v="" file text src from to rest dest alts must alt found p t spdx="" lic
   local texts=()
   if [ -n "$version" ]; then
     v=$(expand "$version")
@@ -140,6 +140,7 @@ stanza() {
     [ -n "$found" ] || fail "$name: none of ${rest%% | *} is in the toolkit"
     p=$(expand "$found")
     leading "$p" | grep -qF -- "$must" || fail "$name: the leading comment of $p does not hold \"$must\""
+    spdx=$(leading "$p" | sed -n 's/.*SPDX-License-Identifier:[ ]*//p' | sed -n '1p')
     { printf 'From the build toolkit'"'"'s %s, its leading comment:\n\n' "$found"
       leading "$p"
     } | place "$dest"
@@ -150,11 +151,13 @@ stanza() {
     texts+=("none: $src states no licence")
   done
   [ ${#texts[@]} -gt 0 ] || fail "$name: no file, lines, head or none line"
+  # @SPDX@: what a toolkit header's own SPDX line says, as that version says it
+  lic=${licence//@SPDX@/${spdx:-no SPDX identifier, see its text}}
   count=$((count + 1))
   {
     printf '%d. %s\n' "$count" "$name"
     [ -z "$v" ] || printf '   Version:  %s\n' "$v"
-    printf '   Licence:  %s\n' "$licence"
+    printf '   Licence:  %s\n' "$lic"
     printf '   Text:     %s\n' "${texts[0]}"
     for t in "${texts[@]:1}"; do printf '             %s\n' "$t"; done
     printf '   In:       %s\n' "$in"
