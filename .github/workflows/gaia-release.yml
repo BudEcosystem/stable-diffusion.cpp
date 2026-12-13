@@ -11,7 +11,11 @@
 #   rocm-x64          22.04-x86_64-rocm-10.0.zip    AMD GPUs on x86_64 through HIP
 #
 # Every zip has the processor zip's layout: the files of build/bin, flat
-# (`zip -j`), built with upstream's ubuntu-latest-cmake options (shared
+# (`zip -j`), and beside them LICENSE, THIRD-PARTY-NOTICES.txt and licenses/,
+# the licence text of everything compiled into the zip, which
+# gaia/third-party.sh writes from gaia/third-party.txt and this tree (the
+# job fails if any of them is missing), built with upstream's
+# ubuntu-latest-cmake options (shared
 # libraries, ggml's backends loaded at run time, every processor variant), the
 # web frontend off as in every Gaia build. A GPU zip adds its backend library
 # (libggml-cuda.so, libggml-vulkan.so, libggml-hip.so) beside the processor
@@ -86,6 +90,13 @@ jobs:
       - name: Git safe directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - name: Licence texts
+        # every component compiled into this zip, its licence text from this
+        # tree (gaia/third-party.txt); fails if one is missing or stale
+        run: |
+          bash gaia/third-party.sh cpu notices
+          cat notices/THIRD-PARTY-NOTICES.txt
+
       - name: Build
         # upstream's ubuntu-latest-cmake options, the web frontend off as in
         # every build Gaia makes (Gaia serves the API, never the page)
@@ -113,9 +124,12 @@ jobs:
 
       - name: Pack
         run: |
+          z="sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-x86_64.zip"
           cp ggml/LICENSE build/bin/ggml.txt
           cp LICENSE build/bin/stable-diffusion.cpp.txt
-          zip -j "sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-x86_64.zip" build/bin/*
+          zip -j "$z" build/bin/*
+          (cd notices && zip -r -D "../$z" LICENSE THIRD-PARTY-NOTICES.txt licenses)
+          zip -sf "$z"
           sha256sum sd-*.zip
 
       - name: Keep the zip for the release
@@ -158,6 +172,13 @@ jobs:
       - name: Git safe directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - name: Licence texts
+        # every component compiled into this zip, its licence text from this
+        # tree (gaia/third-party.txt); fails if one is missing or stale
+        run: |
+          CUDA_TOOLKIT="$(nvcc --version | sed -n 's/.*, V\([0-9.]*\)$/\1/p')" bash gaia/third-party.sh cuda notices
+          cat notices/THIRD-PARTY-NOTICES.txt
+
       - name: Build
         run: |
           cmake -S . -B build -G Ninja $SD_RELEASE_OPTIONS -DSD_CUDA=ON -DGGML_CUDA_NCCL=OFF -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHITECTURES"
@@ -194,9 +215,12 @@ jobs:
 
       - name: Pack
         run: |
+          z="sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-${ASSET_SUFFIX}.zip"
           cp ggml/LICENSE build/bin/ggml.txt
           cp LICENSE build/bin/stable-diffusion.cpp.txt
-          zip -j "sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-${ASSET_SUFFIX}.zip" build/bin/*
+          zip -j "$z" build/bin/*
+          (cd notices && zip -r -D "../$z" LICENSE THIRD-PARTY-NOTICES.txt licenses)
+          zip -sf "$z"
           sha256sum sd-*.zip
 
       - name: Keep the zip for the release
@@ -241,6 +265,13 @@ jobs:
       - name: Git safe directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - name: Licence texts
+        # every component compiled into this zip, its licence text from this
+        # tree (gaia/third-party.txt); fails if one is missing or stale
+        run: |
+          CUDA_TOOLKIT="$(nvcc --version | sed -n 's/.*, V\([0-9.]*\)$/\1/p')" bash gaia/third-party.sh cuda notices
+          cat notices/THIRD-PARTY-NOTICES.txt
+
       - name: Build
         run: |
           cmake -S . -B build -G Ninja $SD_RELEASE_OPTIONS -DSD_CUDA=ON -DGGML_CUDA_NCCL=OFF -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHITECTURES" -DCMAKE_CUDA_HOST_COMPILER=g++-14
@@ -262,9 +293,12 @@ jobs:
 
       - name: Pack
         run: |
+          z="sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-24.04-${ASSET_SUFFIX}.zip"
           cp ggml/LICENSE build/bin/ggml.txt
           cp LICENSE build/bin/stable-diffusion.cpp.txt
-          zip -j "sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-24.04-${ASSET_SUFFIX}.zip" build/bin/*
+          zip -j "$z" build/bin/*
+          (cd notices && zip -r -D "../$z" LICENSE THIRD-PARTY-NOTICES.txt licenses)
+          zip -sf "$z"
           sha256sum sd-*.zip
 
       - name: Keep the zip for the release
@@ -306,6 +340,13 @@ jobs:
       - name: Git safe directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - name: Licence texts
+        # every component compiled into this zip, its licence text from this
+        # tree (gaia/third-party.txt); fails if one is missing or stale
+        run: |
+          bash gaia/third-party.sh cpu notices
+          cat notices/THIRD-PARTY-NOTICES.txt
+
       - name: Build
         # the code built outside the variants is compiled for ARMv8.0 itself,
         # whatever the compiler's own default
@@ -346,9 +387,12 @@ jobs:
 
       - name: Pack
         run: |
+          z="sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-24.04-${ASSET_SUFFIX}.zip"
           cp ggml/LICENSE build/bin/ggml.txt
           cp LICENSE build/bin/stable-diffusion.cpp.txt
-          zip -j "sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-24.04-${ASSET_SUFFIX}.zip" build/bin/*
+          zip -j "$z" build/bin/*
+          (cd notices && zip -r -D "../$z" LICENSE THIRD-PARTY-NOTICES.txt licenses)
+          zip -sf "$z"
           sha256sum sd-*.zip
 
       - name: Keep the zip for the release
@@ -401,6 +445,13 @@ jobs:
       - name: Git safe directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - name: Licence texts
+        # every component compiled into this zip, its licence text from this
+        # tree (gaia/third-party.txt); fails if one is missing or stale
+        run: |
+          bash gaia/third-party.sh vulkan notices
+          cat notices/THIRD-PARTY-NOTICES.txt
+
       - name: Build
         run: |
           cmake -S . -B build -G Ninja $SD_RELEASE_OPTIONS -DSD_VULKAN=ON
@@ -427,9 +478,12 @@ jobs:
 
       - name: Pack
         run: |
+          z="sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-${ASSET_SUFFIX}.zip"
           cp ggml/LICENSE build/bin/ggml.txt
           cp LICENSE build/bin/stable-diffusion.cpp.txt
-          zip -j "sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-${ASSET_SUFFIX}.zip" build/bin/*
+          zip -j "$z" build/bin/*
+          (cd notices && zip -r -D "../$z" LICENSE THIRD-PARTY-NOTICES.txt licenses)
+          zip -sf "$z"
           sha256sum sd-*.zip
 
       - name: Keep the zip for the release
@@ -491,6 +545,13 @@ jobs:
           echo "LD_LIBRARY_PATH=$ROCM_PATH/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
           df -h
 
+      - name: Licence texts
+        # every component compiled into this zip, its licence text from this
+        # tree (gaia/third-party.txt); fails if one is missing or stale
+        run: |
+          bash gaia/third-party.sh rocm notices
+          cat notices/THIRD-PARTY-NOTICES.txt
+
       - name: Build
         run: |
           cmake -S . -B build -G Ninja $SD_RELEASE_OPTIONS \
@@ -526,9 +587,12 @@ jobs:
 
       - name: Pack
         run: |
+          z="sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-${ASSET_SUFFIX}.zip"
           cp ggml/LICENSE build/bin/ggml.txt
           cp LICENSE build/bin/stable-diffusion.cpp.txt
-          zip -j "sd-${GITHUB_REF_NAME}-bin-Linux-Ubuntu-22.04-${ASSET_SUFFIX}.zip" build/bin/*
+          zip -j "$z" build/bin/*
+          (cd notices && zip -r -D "../$z" LICENSE THIRD-PARTY-NOTICES.txt licenses)
+          zip -sf "$z"
           sha256sum sd-*.zip
 
       - name: Keep the zip for the release

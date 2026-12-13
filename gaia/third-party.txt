@@ -1,0 +1,232 @@
+# What a Gaia release zip holds that others wrote, and where each one's
+# licence text is in this tree. gaia/third-party.sh reads this file in every
+# job of .github/workflows/gaia-release.yml and writes THIRD-PARTY-NOTICES.txt,
+# LICENSE and licenses/ into the zip; it fails the job if any file, excerpt,
+# version or submodule named here is not in the tree as stated.
+#
+# One stanza per component, a blank line between stanzas. Keys:
+#   name, licence, in       what it is, its licence as its source states it,
+#                           which files of the zip it is compiled into
+#   targets                 all, or a comma list of cpu, cuda, vulkan, rocm
+#   version                 $NAME is read from the environment (the job's
+#                           toolkit) or from the script (SD_BASE, SD_COMMIT)
+#   version-check           <file> | <text the file must hold>
+#   pin                     a submodule: its commit is read from git
+#   file                    <file> -> <name in licenses/>          whole file
+#   lines                   <file> | <first line has> | <last line has> -> <name>
+#   head                    <file>[ ; <another place>] | <must hold> -> <name>
+#                           the file's leading comment (a toolkit header)
+#   none                    <path> (the source states no licence)
+#   note                    one more line for the notices
+
+name: stable-diffusion.cpp (Gaia's fork)
+targets: all
+version: upstream $SD_BASE with Gaia's patches (GAIA.md), commit $SD_COMMIT
+licence: MIT
+file: LICENSE -> stable-diffusion.cpp.txt
+in: sd-server, sd-cli, libstable-diffusion.so
+note: Also at the top of the zip as LICENSE, and as stable-diffusion.cpp.txt.
+
+name: ggml
+targets: all
+version: 0.27.0
+version-check: ggml/CMakeLists.txt | set(GGML_VERSION_MINOR 27)
+pin: ggml
+licence: MIT
+file: ggml/LICENSE -> ggml.txt
+in: libggml.so, libggml-base.so, every libggml-cpu-*.so, and a GPU zip's libggml-cuda.so, libggml-vulkan.so or libggml-hip.so
+note: A GPU backend library is ggml's own code under the same licence. Also at the top of the zip as ggml.txt.
+
+name: YaRN rotary embedding (in ggml)
+targets: all
+licence: MIT, as ggml's source states it
+lines: ggml/src/ggml-cpu/ops.cpp | YaRN algorithm based on | MIT licensed. Copyright (c) 2023 Jeffrey Quesnelle -> yarn.txt
+in: every libggml-cpu-*.so, and the CUDA and ROCm backends (ggml/src/ggml-cuda/rope.cu)
+
+name: libwebp (libwebp, libwebpmux, libsharpyuv)
+targets: all
+version: 1.6.0
+version-check: thirdparty/libwebp/configure.ac | AC_INIT([libwebp], [1.6.0],
+pin: thirdparty/libwebp
+licence: BSD-3-Clause, with Google's additional patent grant
+file: thirdparty/libwebp/COPYING -> libwebp.txt
+file: thirdparty/libwebp/PATENTS -> libwebp-PATENTS.txt
+in: libwebp.so*, libwebpmux.so*, libsharpyuv.so*
+
+name: libwebm
+targets: all
+pin: thirdparty/libwebm
+licence: BSD-3-Clause, with Google's additional patent grant
+file: thirdparty/libwebm/LICENSE.TXT -> libwebm.txt
+file: thirdparty/libwebm/PATENTS.TXT -> libwebm-PATENTS.txt
+in: libwebm.so
+
+name: Oniguruma
+targets: all
+version: 6.9.10, commit 4ef89209a239c1aea328cf13c05a2807e5c146d1
+version-check: thirdparty/oniguruma/README.md | 4ef89209a239c1aea328cf13c05a2807e5c146d1
+licence: BSD-2-Clause
+file: thirdparty/oniguruma/COPYING -> oniguruma.txt
+in: libstable-diffusion.so
+
+name: utf8proc
+targets: all
+version: 2.10.0, commit a1b99daa2a3393884220264c927a48ba1251a9c6
+version-check: thirdparty/utf8proc/README.md | a1b99daa2a3393884220264c927a48ba1251a9c6
+licence: MIT, and the Unicode data licence for its tables
+file: thirdparty/utf8proc/LICENSE.md -> utf8proc.txt
+in: libstable-diffusion.so
+
+name: JSON for Modern C++ (nlohmann/json)
+targets: all
+version: 3.11.2
+version-check: thirdparty/json.hpp | version 3.11.2
+licence: MIT (SPDX identifier in its header; the tree holds no licence file for it)
+lines: thirdparty/json.hpp | JSON for Modern C++ | SPDX-License-Identifier: MIT -> nlohmann-json.txt
+in: libstable-diffusion.so, sd-server, sd-cli
+
+name: cpp-httplib
+targets: all
+version: 0.28.0
+version-check: thirdparty/httplib.h | #define CPPHTTPLIB_VERSION "0.28.0"
+licence: MIT (named in its header; the tree holds no licence file for it)
+lines: thirdparty/httplib.h | httplib.h | MIT License -> cpp-httplib.txt
+in: sd-server
+
+name: stb_image
+targets: all
+version: 2.28
+version-check: thirdparty/stb_image.h | stb_image - v2.28
+licence: MIT or public domain (Unlicense), as the user chooses
+lines: thirdparty/stb_image.h | This software is available under 2 licenses | WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -> stb_image.txt
+in: sd-server, sd-cli
+
+name: stb_image_write
+targets: all
+version: 1.16
+version-check: thirdparty/stb_image_write.h | stb_image_write - v1.16
+licence: MIT or public domain (Unlicense), as the user chooses
+lines: thirdparty/stb_image_write.h | This software is available under 2 licenses | WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -> stb_image_write.txt
+in: sd-server, sd-cli
+
+name: stb_image_resize
+targets: all
+version: 0.90
+version-check: thirdparty/stb_image_resize.h | stb_image_resize - v0.90
+licence: public domain, with a licence to copy and modify where that is not recognised
+lines: thirdparty/stb_image_resize.h | This software is in the public domain. | and modify this file as you see fit. -> stb_image_resize.txt
+in: sd-server, sd-cli
+
+name: miniz
+targets: all
+version: 2.2.0
+version-check: thirdparty/miniz.h | miniz.c 2.2.0
+licence: MIT (its notice), and an Unlicense (public domain) statement, both in miniz.h
+lines: thirdparty/miniz.h | Copyright 2013-2014 RAD Game Tools and Valve Software | THE SOFTWARE. -> miniz.txt
+lines: thirdparty/miniz.h | This is free and unencumbered software released into the public domain. | please refer to <http://unlicense.org/> -> miniz-unlicense.txt
+in: libstable-diffusion.so
+
+name: zip (kuba--/zip)
+targets: all
+licence: not named in its source; its header carries only a warranty disclaimer (thirdparty/README.md points to the project's own LICENSE.txt, not in this tree)
+lines: thirdparty/zip.c | THE SOFTWARE IS PROVIDED "AS IS" | OTHER DEALINGS IN THE SOFTWARE. -> zip.txt
+in: libstable-diffusion.so, sd-cli
+
+name: Darts-clone
+targets: all
+version: 0.32
+version-check: thirdparty/darts.h | #define DARTS_VERSION "0.32"
+licence: BSD-3-Clause
+file: thirdparty/LICENSE.darts_clone.txt -> darts-clone.txt
+in: libstable-diffusion.so
+
+name: PyTorch-derived random number generator
+targets: all
+licence: PyTorch's licence, named by link in the source; its text is not in this tree
+lines: src/core/rng_mt19937.hpp | Port from pytorch, original license: | Port from pytorch, original license: -> pytorch-port.txt
+in: libstable-diffusion.so
+
+name: SentencePiece-derived unigram tokenizer
+targets: all
+licence: SentencePiece's licence, named by link in the source; its text is not in this tree
+lines: src/tokenizers/t5_unigram_tokenizer.cpp | Port from: https://github.com/google/sentencepiece | Original License: -> sentencepiece-port.txt
+in: libstable-diffusion.so
+
+name: llama.cpp-derived processor count
+targets: all
+licence: llama.cpp's licence, named by link in the source; its text is not in this tree
+lines: src/core/util.cpp | get_num_physical_cores is copy from | LICENSE: https://github.com/ggerganov/llama.cpp -> llama.cpp-port.txt
+in: libstable-diffusion.so
+
+name: tokenizer vocabularies (CLIP, Gemma, Mistral, Qwen2, T5, UMT5)
+targets: all
+licence: not stated in the source; the data is part of stable-diffusion.cpp's tree
+none: src/tokenizers/vocab
+in: libstable-diffusion.so
+
+name: CUTLASS
+targets: cuda
+version: 3.9.2
+version-check: thirdparty/cutlass/include/cutlass/version.h | #define CUTLASS_MINOR 9
+pin: thirdparty/cutlass
+licence: BSD-3-Clause
+file: thirdparty/cutlass/LICENSE.txt -> cutlass.txt
+in: libstable-diffusion.so (CUDA zips only)
+
+name: SageAttention (adapted)
+targets: cuda
+version: revision d1a57a546c3d395b1ffcbeecc66d81db76f3b4b5
+version-check: src/core/cuda/sageattention/README.md | d1a57a546c3d395b1ffcbeecc66d81db76f3b4b5
+licence: Apache-2.0
+file: src/core/cuda/sageattention/LICENSE -> sageattention.txt
+in: libstable-diffusion.so (CUDA zips only)
+
+name: FlashAttention (adapted)
+targets: cuda
+version: 2.8.3
+version-check: src/core/cuda/cute_attention.cu | Adapted from FlashAttention v2.8.3
+licence: BSD-3-Clause (text in the adapted source's header)
+lines: src/core/cuda/cute_attention.cu | Adapted from FlashAttention v2.8.3 | OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. -> flash-attention.txt
+in: libstable-diffusion.so (CUDA zips only)
+
+name: CUDA toolkit headers (cuda_fp16.hpp, cuda_bf16.hpp and others compiled into device code)
+targets: cuda
+version: CUDA $CUDA_TOOLKIT
+licence: NVIDIA's notice in the headers (the CUDA toolkit's licence agreement); no NVIDIA library is in this zip
+head: $CUDA_ROOT/include/cuda_fp16.hpp | NOTICE TO LICENSEE -> cuda-headers.txt
+in: libggml-cuda.so, libstable-diffusion.so (CUDA zips only)
+
+name: CUB (the CUDA toolkit's, compiled into ggml's sort kernels)
+targets: cuda
+version: CUDA $CUDA_TOOLKIT
+licence: BSD-3-Clause (text in its header)
+head: $CUDA_ROOT/include/cub/cub.cuh ; $CUDA_ROOT/include/cccl/cub/cub.cuh | Redistribution and use -> cub.txt
+in: libggml-cuda.so (CUDA zips only)
+
+name: libcu++ (the CUDA toolkit's, included by CUB)
+targets: cuda
+version: CUDA $CUDA_TOOLKIT
+licence: Apache-2.0 WITH LLVM-exception (SPDX identifier in its header; the text is named by link)
+head: $CUDA_ROOT/include/cuda/std/version ; $CUDA_ROOT/include/cccl/cuda/std/version | SPDX-License-Identifier -> libcudacxx.txt
+in: libggml-cuda.so (CUDA zips only)
+
+name: Vulkan-Hpp (vulkan.hpp, from the Vulkan SDK)
+targets: vulkan
+version: Vulkan SDK $VULKAN_SDK_VERSION
+licence: Apache-2.0 OR MIT (SPDX identifier in its header)
+head: $VULKAN_SDK/include/vulkan/vulkan.hpp | SPDX-License-Identifier -> vulkan-hpp.txt
+in: libggml-vulkan.so (Vulkan zip only)
+
+name: SPIRV-Headers (spirv.hpp, from the Vulkan SDK)
+targets: vulkan
+version: Vulkan SDK $VULKAN_SDK_VERSION
+licence: the Khronos licence in its header
+head: $VULKAN_SDK/include/spirv/unified1/spirv.hpp | Khronos -> spirv-headers.txt
+in: libggml-vulkan.so (Vulkan zip only)
+
+name: HIP headers (from AMD's ROCm, compiled into device code)
+targets: rocm
+version: ROCm $ROCM_VERSION
+licence: the licence in its header (AMD)
+head: $ROCM_PATH/include/hip/hip_runtime.h | Copyright -> hip-headers.txt
+in: libggml-hip.so, libstable-diffusion.so (ROCm zip only)

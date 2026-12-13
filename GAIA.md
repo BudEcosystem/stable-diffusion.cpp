@@ -67,7 +67,13 @@ frontend off, so their files carry the names upstream's own release zips use.
 A zip asks for the glibc of the root it is built in, and its name says which:
 the x86_64 zips build in Ubuntu 22.04 (glibc 2.35, the floor Gaia promises;
 the job fails if any file asks for a newer `GLIBC_` version), the aarch64
-zips on Ubuntu 24.04. `RELEASES.md` records, per release, every zip's size and
+zips on Ubuntu 24.04. Every zip carries the licence text of everything
+compiled into it: `LICENSE` (this repository's), `THIRD-PARTY-NOTICES.txt`
+(each component, its version, its licence and its text's file) and
+`licenses/`, written in each job by `gaia/third-party.sh` from
+`gaia/third-party.txt` and the tree; the job fails if a file, excerpt,
+version or submodule the list names is missing or stale, so a component
+added to the build is added to that list. `RELEASES.md` records, per release, every zip's size and
 digest, the CUDA architectures, the AMD GPU targets and where that list comes
 from, and the libraries each zip asks the machine or Gaia's runtimes for.
 Gaia's recipe reads its urls, sizes and digests from the published release;
