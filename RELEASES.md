@@ -9,6 +9,76 @@ downloaded back from GitHub with `sha256sum -c SHA256SUMS`; none was typed.
 Gaia's recipe rows pin a zip by its url, size and digest, and the tag is the
 fork pin.
 
+## gaia-master-1079-a3c49b1-5 (14 December 2026)
+
+- Release: https://github.com/BudEcosystem/stable-diffusion.cpp/releases/tag/gaia-master-1079-a3c49b1-5
+- Tag commit: `cc1b877fd7cf74857d30a501a37575a31ac32b18` (`sd-server --version`
+  says `stable-diffusion.cpp version gaia-master-1079-a3c49b1-5, commit cc1b877`
+  in every job). Annotated tag object `7f3fdc4cad0ce7ecbdc66431dca28c18b21efa89`.
+- Workflow run: https://github.com/BudEcosystem/stable-diffusion.cpp/actions/runs/49199640719
+  (every job and the release passed on the first run of this tag; the branch
+  build of the same commit, run 49181746836, passed first).
+- Patch-stack base and patches: unchanged from `-4` (upstream `master-1079-a3c49b1`,
+  the six patches of GAIA.md's table, the same submodule pins). The only change
+  is Gaia's own files: the workflow and `gaia/third-party.sh` with its list
+  `gaia/third-party.txt`.
+
+### Why -5: the licence texts
+
+The `-4` zips carried only stable-diffusion.cpp's and ggml's licences
+(`stable-diffusion.cpp.txt`, `ggml.txt`), while their files also hold code
+others wrote. Every `-5` zip carries, beside the same files as `-4`:
+
+- `LICENSE`, this repository's own;
+- `THIRD-PARTY-NOTICES.txt`: each component compiled into that zip, its
+  version, its licence as its source states it, and the file in `licenses/`
+  holding its text (or the statement its source makes, where the tree holds no
+  licence file);
+- `licenses/`: one text per component.
+
+`gaia/third-party.sh` writes them in each job, before the build, from
+`gaia/third-party.txt` and the tree; it fails the job if a file, an excerpt, a
+version or a submodule the list names is missing or stale, or a toolkit header
+it names is not in that job's toolkit. Every zip lists stable-diffusion.cpp,
+ggml (with the YaRN code in it), libwebp, libwebm, Oniguruma, utf8proc,
+nlohmann/json, cpp-httplib, stb_image, stb_image_write, stb_image_resize,
+miniz, the zip library, Darts-clone, the code adapted from PyTorch,
+SentencePiece and llama.cpp, and the tokenizer vocabularies (no licence stated
+in the source). The CUDA zips add CUTLASS, SageAttention, FlashAttention and
+the CUDA toolkit's headers compiled into device code (the fp16/bf16 headers'
+NVIDIA notice, CUB, libcu++); the Vulkan zip adds Vulkan-Hpp and SPIRV-Headers
+from the Vulkan SDK; the ROCm zip adds the HIP headers. A GPU backend library
+is ggml's own code under ggml's licence. No CUDA, ROCm or Vulkan library is in
+any zip (as `-4`).
+
+### The zips
+
+The sizes and digests are those of the release body and `SHA256SUMS` the
+release job wrote, checked against the zips downloaded back from GitHub with
+`sha256sum -c SHA256SUMS` (every zip `OK`). Every asset's url is
+`https://github.com/BudEcosystem/stable-diffusion.cpp/releases/download/gaia-master-1079-a3c49b1-5/<asset>`.
+Each zip holds every file name of its `-4` counterpart and adds only
+`LICENSE`, `THIRD-PARTY-NOTICES.txt` and the `licenses/` texts (`unzip -Z1`
+of both, compared).
+
+| Job | Asset | Size (bytes) | sha256 | Newest GLIBC_ / GLIBCXX_ asked | Texts in `licenses/` |
+|---|---|---|---|---|---|
+| linux-x86_64 (processor) | `sd-gaia-master-1079-a3c49b1-5-bin-Linux-Ubuntu-22.04-x86_64.zip` | 26837118 | `854098c8f2a4671527ac6c0980bf9a8ee969dad9e1755cbf6b7d4e200de49344` | 2.34 / 3.4.30 | 21 |
+| cuda-x64 | `sd-gaia-master-1079-a3c49b1-5-bin-Linux-Ubuntu-22.04-x86_64-cuda-12.8.zip` | 166139550 | `1a30f5d14ae35494338553420751f723ed83ddd2051e5e917866b7dc9e46fdc8` | 2.34 / 3.4.30 | 27 |
+| vulkan-x64 | `sd-gaia-master-1079-a3c49b1-5-bin-Linux-Ubuntu-22.04-x86_64-vulkan.zip` | 37202045 | `dce849b98b6539ff834aa81d17b51e74e40a15e797b02aa033a7b8d79d9c5205` | 2.34 / 3.4.30 | 23 |
+| rocm-x64 | `sd-gaia-master-1079-a3c49b1-5-bin-Linux-Ubuntu-22.04-x86_64-rocm-10.0.zip` | 255681170 | `5c75afe46b5ec57b007e1f78f996e20f5e6a6a946bd386df839fd5299fa22612` | 2.34 / 3.4.30 | 22 |
+| cuda-arm64 | `sd-gaia-master-1079-a3c49b1-5-bin-Linux-Ubuntu-24.04-aarch64-cuda-13.4.zip` | 225235749 | `e9a01dcda74dd1e4cf36b33db95720043e45f92b7a815fd7faf7221e8e8daf60` | 2.38 / 3.4.32 | 27 |
+| cpu-arm64-v8.0 (processor) | `sd-gaia-master-1079-a3c49b1-5-bin-Linux-Ubuntu-24.04-aarch64.zip` | 23571504 | `cc6de3cafd8e0bd2a95557be1b305908faca804baee0cd429c864342ff7accb9` | 2.38 / 3.4.32 | 21 |
+
+### What each zip asks for
+
+Read with `readelf` over every file of the downloaded zips: each shared
+object's needs are `-4`'s exactly, file by file (the newest GLIBC_ and
+GLIBCXX_ version, the symbols at that version and the libraries asked from
+outside the zip), so `-4`'s "What each zip asks for" holds for `-5`
+unchanged, and the x86_64 zips stay at the glibc 2.35 floor. No file under
+`licenses/` is an ELF file.
+
 ## gaia-master-1079-a3c49b1-4 (11 December 2026)
 
 - Release: https://github.com/BudEcosystem/stable-diffusion.cpp/releases/tag/gaia-master-1079-a3c49b1-4
