@@ -14,6 +14,7 @@ struct ModelRoot {
     std::filesystem::path path;
     std::string id;
     std::string label;
+    std::string script_path;
     bool primary = false;
 };
 
