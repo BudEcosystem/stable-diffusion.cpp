@@ -9,6 +9,31 @@ downloaded back from GitHub with `sha256sum -c SHA256SUMS`; none was typed.
 Gaia's recipe rows pin a zip by its url, size and digest, and the tag is the
 fork pin.
 
+## The Vulkan zips of -4 and -5 cannot be built again (1 January 2027)
+
+The Vulkan zips of `-4` and `-5` were built with LunarG's Vulkan SDK
+1.3.296.0. LunarG no longer serves it: the download answers 404 and its Linux
+list now starts at 1.4.304.0. So no Vulkan zip of this fork can be built today
+from `-5`'s inputs, and running the release workflow again at the `-4` or `-5`
+tag fails in `vulkan-x64` before it builds. The published zips are unaffected
+and stay as they are. Where the `-4` entry below calls 1.3.296.0 "the oldest
+LunarG still serves", that was true on its date.
+
+From `-6` on, `vulkan-x64` takes 1.4.328.1, the version upstream's own Windows
+build pins: `vulkansdk-linux-x86_64-1.4.328.1.tar.xz`, 327881416 bytes,
+sha256 `241e75b56c91c0d210ed07a7c638ec05a3e5b0e4c66ba9f0ba0f102d823ad6bf`,
+both computed from the tarball as downloaded.
+
+- Its `glslc` asks for `GLIBC_2.29` and `GLIBCXX_3.4.26`, and no library in
+  its `lib` for more than `GLIBC_2.30`, so it runs in the Ubuntu 22.04
+  container. The job's check of the glibc floor is unchanged.
+- The shaders are not the same set. Going by the extension names its
+  file holds, the new `glslc` also knows integer dot product, bf16,
+  cooperative matrix 2 and one of the two fp8 forms (e4m3), which the probe of
+  1.3.296.0's answered no to (see `-4`); the build log's `supported by glslc` lines say which were built.
+  A card whose driver offers one of these may run different shaders from
+  `-5`'s, so `-6`'s Vulkan zip needs its own run on a card.
+
 ## gaia-master-1079-a3c49b1-5 (14 December 2026)
 
 - Release: https://github.com/BudEcosystem/stable-diffusion.cpp/releases/tag/gaia-master-1079-a3c49b1-5

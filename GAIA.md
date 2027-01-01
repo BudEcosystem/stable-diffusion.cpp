@@ -77,6 +77,10 @@ version or submodule the list names is missing or stale, so a component
 added to the build is added to that list. `RELEASES.md` records, per release, every zip's size and
 digest, the CUDA architectures, the AMD GPU targets and where that list comes
 from, and the libraries each zip asks the machine or Gaia's runtimes for.
+From `gaia-master-1079-a3c49b1-6` on, the Vulkan zip is built with LunarG's
+Vulkan SDK 1.4.328.1; `-5`'s was built with 1.3.296.0, which LunarG no longer
+serves. So `-6`'s Vulkan zip differs from `-5`'s by its headers and its
+`glslc` as well as by patch 7, and both have to be proved on a card.
 Gaia's recipe reads its urls, sizes and digests from the published release;
 nothing is typed, and no device ever compiles stable-diffusion.cpp. Upstream's
 `build.yml` is left as upstream has it.
