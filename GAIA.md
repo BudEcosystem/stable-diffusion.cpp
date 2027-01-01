@@ -11,7 +11,7 @@ Upstream base: `master-1079-a3c49b1`
 ## The patches
 
 In order, on top of the base. The commit ids are those of the tag
-`gaia-master-1079-a3c49b1-1`; a rebase rewrites the ids, so the subject line is
+`gaia-master-1079-a3c49b1-1` (patch 7's that of `-6`); a rebase rewrites the ids, so the subject line is
 the stable name of a patch.
 
 | # | Commit | Subject | What it adds | The Gaia need it serves |
@@ -22,6 +22,7 @@ the stable name of a patch.
 | 4 | `a52a37a` | `feat(server): answer background "transparent" with alpha or a clear refusal` | `background: "transparent"` on the OpenAI routes and `/sdcpp/v1/img_gen`: families whose decoder yields alpha (4 image channels: Qwen Image Layered, Qwen Image 2.1, Ming-Image) return RGBA; every other family is refused by name. `sd_ctx_supports_alpha_output()` in the C API. | Transparent pictures served where the engine draws them, refused by name elsewhere, never a silent opaque picture. |
 | 5 | `63701a6` | `feat(server): accept PhotoMaker ID images and PuLID ID embeddings per request` | Request fields `pm_id_images`, `pm_id_embed`, `pm_style_strength`, `pulid_id_embedding`, `pulid_id_weight`; embeddings pass as bytes (C API `id_embed_data`/`id_embedding_data`); the weights stay start-time and their absence is a parameter error. | Identity inputs per request instead of a start-time folder the server never read (sd surface plan 3.8, 3.12). |
 | 6 | `e8831ef` | `feat(server): add the /sdcpp/v1/vid_upscale job route` | RelayVSR and SeedVR2 upscaling as a `vid_upscale` job (`--vid-upscale-model`, `--vid-upscale-vae`), through `run_video_upscale()`, which `sd-cli -M vid_upscale` now shares. | Video upscaling through the server instead of a one-shot runner (sd surface plan 3.12, SD17). |
+| 7 | `7d4db4f` | `feat(core): list the PCI bus id of a Vulkan device in --list-devices` | A third, tab-separated column of `--list-devices` (`sd_list_devices()`): the PCI bus id of a Vulkan device whose driver reports one. CUDA and HIP devices are not asked, since asking opens a context on every card. | Gaia places a copy on the card it chose on a machine with two AMD cards of one model, where name and order cannot tell them apart (AM8e). |
 
 ## Moving to a new upstream release
 
