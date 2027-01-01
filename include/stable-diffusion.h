@@ -732,6 +732,8 @@ SD_API const char* sd_commit(void);
 SD_API const char* sd_version(void);
 
 // List available ggml backend devices, one `name<TAB>description` per line.
+// A Vulkan device whose driver reports its PCI bus id has it as a third column,
+// `name<TAB>description<TAB>0000:c4:00.0`.
 // The names are the device names accepted by the --backend / --params-backend
 // assignment specs. Returns the number of bytes required, excluding the null
 // terminator. Passing nullptr or buffer_size 0 only queries the required size.

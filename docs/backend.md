@@ -89,7 +89,9 @@ single-device segmented execution and next-segment prefetch are disabled for
 the split module. `--max-vram` can still provide the per-device limits used by
 layer split and auto-fit.
 
-Use `--list-devices` to see the device names available on the system.
+Use `--list-devices` to see the device names available on the system. A Vulkan
+device whose driver reports its PCI bus id has it as a third column, so two
+cards of one model can be told apart.
 
 ### Row split (`--split-mode row`)
 

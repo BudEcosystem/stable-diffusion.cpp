@@ -1150,6 +1150,22 @@ std::vector<std::pair<std::string, float>> split_quotation_attention(
     return result;
 }
 
+// The PCI bus id to list beside a device, or "" where there is none to list.
+// Only Vulkan devices are asked: the loader decides which GPUs Vulkan numbers
+// and in which order, so a caller cannot tell two cards of one model apart by
+// name. CUDA and HIP number devices by an order the caller sets, and their
+// get_props reads the free memory, which opens a context on every card.
+static std::string listed_bus_id(ggml_backend_dev_t dev) {
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const char* backend    = reg ? ggml_backend_reg_name(reg) : nullptr;
+    if (backend == nullptr || strcmp(backend, "Vulkan") != 0) {
+        return "";
+    }
+    ggml_backend_dev_props props = {};
+    ggml_backend_dev_get_props(dev, &props);
+    return props.device_id ? props.device_id : "";
+}
+
 size_t sd_list_devices(char* buffer, size_t buffer_size) {
     if (ggml_backend_dev_count() == 0) {
         // dynamic-backend builds discover their backend modules at runtime
@@ -1161,7 +1177,12 @@ size_t sd_list_devices(char* buffer, size_t buffer_size) {
         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
         const char* name       = ggml_backend_dev_name(dev);
         const char* desc       = ggml_backend_dev_description(dev);
-        oss << (name ? name : "") << '\t' << (desc ? desc : "") << '\n';
+        oss << (name ? name : "") << '\t' << (desc ? desc : "");
+        const std::string bus_id = listed_bus_id(dev);
+        if (!bus_id.empty()) {
+            oss << '\t' << bus_id;
+        }
+        oss << '\n';
     }
 
     std::string devices = oss.str();
